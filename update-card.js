@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.2.0';
+const UC_VERSION = '1.2.1';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -135,11 +135,13 @@ const UC_CSS = `
   .pb i { display:block; height:100%; background:var(--acc); width:0; transition:width .4s; }
   .st { display:flex; justify-content:space-between; gap:8px; min-height:16px; font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
   .bar { height:6px; border-radius:3px; background:var(--divider-color); margin:4px 0 10px; overflow:hidden; }
-  .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .6s; }
+  .bar i { display:block; height:100%; width:0; background:color-mix(in srgb, var(--acc) 80%, transparent); transition:width .6s; }
   .bt { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
   .b { display:flex; align-items:center; justify-content:center; gap:6px; height:36px; padding:0 14px; border:1px solid var(--divider-color); border-radius:18px; font:inherit; font-size:13px; font-weight:500; background:transparent; color:var(--primary-text-color); cursor:pointer; }
-  .b.main { background:var(--acc); border-color:var(--acc); color:#000; }
-  .b.ask { background:#FFE8A2; border-color:#FFE8A2; color:#000; }
+  /* Hervorhebung wie bei Shutter Plan: zarter Verlauf mit feinem Rahmen in der gewählten Farbe */
+  .t.upd, .b.main, .b.ask { --hl:var(--acc); background:linear-gradient(165deg, color-mix(in srgb, var(--hl) 22%, transparent), color-mix(in srgb, var(--hl) 5%, transparent)), var(--secondary-background-color, #EDEDED); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--hl) 75%, transparent); }
+  .b.main, .b.ask { border-color:transparent; background-color:transparent; }
+  .b.ask { --hl:#FFC20D; }
   .b:disabled { opacity:.5; cursor:default; }
   .b ha-icon { --mdc-icon-size:18px; flex:none; }
   .leer { opacity:.6; padding:12px 0; text-align:center; grid-column:1 / -1; }
@@ -265,7 +267,7 @@ class UpdateCard extends HTMLElement {
     const ver = it.kind === 'upd' ? `${ucEsc(it.inst)} → ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
     const sub = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : ver;
     const mk = `<span class="kb${si ? '' : ' nb'}">${si ? this._sym(it, 'ico') : ''}${this._badge(it.kind, it.busy)}</span>`;
-    return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}">
+    return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}">
       ${mk}<div class="tt"><div class="tn ell">${ucEsc(it.name)}</div><div class="tv ell">${sub}</div></div>
       <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
   }

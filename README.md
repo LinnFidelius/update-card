@@ -79,6 +79,8 @@ Je Eintrag in `entities`: `entity` (Pflicht), `name` (Anzeigename), `icon` (`shi
 
 ## Hinweise zur Funktion
 
+- „Neu prüfen“ liest die Update-Entitäten und den Apps-Sensor neu ein. Wie oft der Marketplace selbst auf neue Versionen eigener (benutzerdefinierter) Repositories schaut, bestimmt Home Assistant: laut Dokumentation alle 48 Stunden mit GitHub-Verbindung. Eine neue Version erscheint deshalb nicht zwingend sofort, nachdem sie veröffentlicht wurde.
+
 - Die Karte ruft die Dienste `homeassistant.update_entity`, `update.install`, `homeassistant.restart` und mit Apps-Sensor den `shell_command` auf. Installiert werden nur Entitäten mit Zustand „Update verfügbar“.
 - Bei Integrationen (z. B. Shutter Plan) wird die neue Version erst nach einem Neustart von Home Assistant wirksam, dafür gibt es „Aktualisieren + Neustart“. Bei Dashboard-Karten genügt das Neuladen der App bzw. des Browsers.
 
