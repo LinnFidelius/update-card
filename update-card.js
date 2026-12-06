@@ -3,15 +3,19 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.1.0';
+const UC_VERSION = '1.2.0';
 
 // Pastelltöne der Designfarben
-const UC_COL = { ok: '#C6E0B4', upd: '#FFE8A2', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
+const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
 
 const UC_DEFAULTS = {
-  name: 'Updates',
+  name: '',
   entities: [],
   owner: '',
+  apps_sensor: '',
+  apps_command: 'apps_update_starten',
+  log_path: '',
+  header_icon: '',
   columns: 2,
   show_icons: true,
   icon_style: '3d-frei',
@@ -28,7 +32,7 @@ const UC_BUTTONS = [
 ];
 
 // Symbol aus dem Namen der Karte raten (Smart-Home-Icons)
-const UC_GUESS = [[/rollla|shutter|rollo/i, 'rollladen'], [/energie|solar|pv/i, 'pv'], [/server|nas/i, 'serverschrank'], [/klima|raum|room|temp/i, 'temperatursensor'], [/./, 'smart-home']];
+const UC_GUESS = [[/^tasting$/i, 'tasting'], [/^kochbuch$/i, 'kochbuch'], [/^tanken$/i, 'tanken'], [/^haushaltsbuch$/i, 'haushaltsbuch'], [/^home$/i, 'haus'], [/^docs$/i, 'dokumentensuche'], [/^arbeitszeit$/i, 'arbeitszeit'], [/rollla|shutter|rollo/i, 'rollladen'], [/energie|solar|pv/i, 'pv'], [/server|nas/i, 'serverschrank'], [/klima|raum|room|temp/i, 'temperatursensor'], [/./, 'smart-home']];
 const ucGuess = (name) => (UC_GUESS.find(([re]) => re.test(name || '')) || [0, 'smart-home'])[1];
 // Automatische Liste: Update-Entitäten mit GitHub-Link, optional nur von einem GitHub-Benutzer
 const ucAuto = (states, owner) => {
@@ -111,44 +115,52 @@ const UC_CSS = `
   .uc { display:flex; flex-direction:column; color:var(--primary-text-color); font-size:12px; --acc:#5B9BD5; }
   .tap { cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
   .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
-  .kopf { display:flex; align-items:center; gap:8px; min-height:32px; margin-bottom:4px; }
-  .kn { flex:1; font-size:15px; font-weight:500; }
-  .ks { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
-  .grid { display:grid; grid-template-columns:repeat(var(--cols,2), minmax(0,1fr)); gap:8px; margin:2px 0 8px; }
-  .t { container-type:inline-size; position:relative; border-radius:12px; background:var(--secondary-background-color, #EDEDED); min-width:0; box-sizing:border-box; box-shadow:inset 4px 0 0 0 var(--s); overflow:hidden; }
+  .kopf { display:flex; align-items:center; gap:12px; min-height:48px; margin-bottom:8px; padding:4px 6px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); }
+  .kb { position:relative; flex:none; width:36px; height:36px; display:flex; align-items:center; justify-content:center; }
+  .kb img, .kb .ln { width:36px; height:36px; object-fit:contain; display:flex; align-items:center; justify-content:center; }
+  .kt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+  .kn { font-size:14px; font-weight:600; }
+  .ks { font-size:12px; color:var(--secondary-text-color); }
+  .bg { position:absolute; right:-3px; bottom:-3px; width:18px; height:18px; border-radius:50%; background:var(--s); display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px var(--secondary-background-color, #EDEDED); }
+  .nb .bg { position:static; box-shadow:none; }
+  .bg svg { width:12px; height:12px; fill:#000; }
+  .grid { display:grid; grid-template-columns:repeat(var(--cols,2), minmax(0,1fr)); gap:8px; margin:0 0 8px; }
+  .t { display:flex; align-items:center; gap:10px; min-height:56px; padding:6px 8px 6px 8px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); min-width:0; box-sizing:border-box; position:relative; overflow:hidden; }
   .t.na { opacity:.6; }
-  .ti { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-areas:"s k" "n n" "v v"; align-items:center; gap:4px 8px; padding:8px 10px 11px 14px; }
-  .t:not(.si) .ti { grid-template-areas:"k k" "n n" "v v"; }
-  .sym { grid-area:s; width:40px; height:40px; object-fit:contain; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+  .tt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+  .tn { font-size:14px; font-weight:600; }
+  .tv { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
   .ln { color:var(--acc); }
-  .tn { grid-area:n; font-size:13px; font-weight:500; overflow-wrap:anywhere; }
-  .tv { grid-area:v; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; min-height:20px; overflow-wrap:anywhere; }
-  .tk { grid-area:k; justify-self:end; text-align:right; font-size:11px; opacity:.75; min-height:14px; }
-  @container (min-width: 230px) {
-    .si .ti { grid-template-areas:"s n" "s v" "s k"; column-gap:10px; }
-    .si .tk { justify-self:start; text-align:left; }
-  }
   .pb { position:absolute; left:0; right:0; bottom:0; height:3px; }
   .pb i { display:block; height:100%; background:var(--acc); width:0; transition:width .4s; }
   .st { display:flex; justify-content:space-between; gap:8px; min-height:16px; font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
-  .bar { height:4px; border-radius:2px; background:var(--divider-color); margin:4px 0 10px; overflow:hidden; }
-  .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .4s; }
-  .bt { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
-  .b { display:flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:6px 10px; border:0; border-radius:12px; font:inherit; font-size:13px; font-weight:500; text-align:center; background:var(--secondary-background-color, #EDEDED); color:var(--primary-text-color); cursor:pointer; }
-  .b.main { background:var(--acc); color:#000; }
-  .b.ask { background:#FFE8A2; color:#000; }
+  .bar { height:6px; border-radius:3px; background:var(--divider-color); margin:4px 0 10px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .6s; }
+  .bt { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  .b { display:flex; align-items:center; justify-content:center; gap:6px; height:36px; padding:0 14px; border:1px solid var(--divider-color); border-radius:18px; font:inherit; font-size:13px; font-weight:500; background:transparent; color:var(--primary-text-color); cursor:pointer; }
+  .b.main { background:var(--acc); border-color:var(--acc); color:#000; }
+  .b.ask { background:#FFE8A2; border-color:#FFE8A2; color:#000; }
   .b:disabled { opacity:.5; cursor:default; }
-  .b ha-icon { --mdc-icon-size:20px; flex:none; }
-  .leer { opacity:.6; padding:12px 0; text-align:center; }
+  .b ha-icon { --mdc-icon-size:18px; flex:none; }
+  .leer { opacity:.6; padding:12px 0; text-align:center; grid-column:1 / -1; }
 `;
+
+// Zeichen der Plakette (Material Design Icons)
+const UC_BADGE = {
+  ok: 'M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z',
+  upd: 'M15,20H9V12H4.16L12,4.16L19.84,12H15V20Z',
+  busy: 'M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z',
+  na: 'M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z',
+};
+const UC_SLEEP = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class UpdateCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
     this._config = null; this._hass = null;
-    this._run = { busy: false, msg: '', done: 0, total: 0, cur: '', key: '' };
-    this._ask = ''; this._w = 0;
+    this._run = { busy: false, msg: '', done: 0, total: 0, cur: '', key: '', pct: null };
+    this._ask = ''; this._w = 0; this._pollMs = 3000;
   }
 
   static getConfigElement() { return document.createElement('update-card-editor'); }
@@ -187,83 +199,106 @@ class UpdateCard extends HTMLElement {
       const b = e.target.closest('[data-b]');
       if (b) { this._press(b.dataset.b); return; }
       const t = e.target.closest('[data-e]');
-      if (t) this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: t.dataset.e }, bubbles: true, composed: true }));
+      if (t && !t.dataset.e.startsWith('app:')) this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: t.dataset.e }, bubbles: true, composed: true }));
     });
   }
 
   _cols() {
     const n = this._config.columns;
     const w = this._w || this.clientWidth || 400;
-    return Math.max(1, Math.min(n, Math.floor(w / 150)));
+    return Math.max(1, Math.min(n, Math.floor(w / 170)));
   }
 
-  // Liste der Karten: aus der Konfiguration, sonst alle Update-Entitäten mit GitHub-Link
+  _apps() { return this._config.apps_sensor ? this._hass?.states?.[this._config.apps_sensor] : null; }
+
+  // Liste der Karten: aus der Konfiguration, sonst alle Update-Entitäten (optional nur eines GitHub-Benutzers); dazu die Apps
   _items() {
     const h = this._hass;
     if (!h) return [];
     let list = (this._config.entities || []).map((e) => (typeof e === 'string' ? { entity: e } : e)).filter((e) => e && e.entity);
-    if (!list.length) {
-      list = ucAuto(h.states, this._config.owner).map((entity) => ({ entity }));
-    }
-    return list.map((e) => {
+    if (!list.length) list = ucAuto(h.states, this._config.owner).map((entity) => ({ entity }));
+    const out = list.map((e) => {
       const s = h.states[e.entity], a = s?.attributes || {};
       const st = s ? s.state : 'unavailable';
       const kind = st === 'on' ? 'upd' : st === 'off' ? 'ok' : 'na';
       const pct = Number.isFinite(Number(a.update_percentage)) && a.update_percentage !== null ? Number(a.update_percentage) : null;
       const busy = !!a.in_progress || this._run.cur === e.entity;
-      return {
-        entity: e.entity, icon: e.icon, kind, busy, pct,
-        name: e.name || a.friendly_name || e.entity,
-        inst: a.installed_version || '', latest: a.latest_version || '',
-      };
+      return { entity: e.entity, icon: e.icon, kind, busy, pct, name: e.name || a.friendly_name || e.entity, inst: a.installed_version || '', latest: a.latest_version || '' };
     });
+    const ap = this._apps();
+    if (ap && ap.state !== 'unavailable') {
+      const running = !!ap.attributes?.running;
+      (ap.attributes?.apps || []).forEach((x) => {
+        const upd = x.state === 'update';
+        out.push({
+          entity: `app:${x.app}`, app: true, icon: null, kind: upd ? 'upd' : 'ok', busy: running && upd, pct: null,
+          name: x.name || ucAppName(x.app), key: x.app, inst: x.running || '', latest: x.available || '',
+        });
+      });
+    }
+    return out;
   }
 
-  _sym(it) {
+  _sym(it, cls) {
     const c = this._config;
-    const ic = it.icon || `shi:${ucGuess(it.name)}`;
+    const ic = it.icon || `shi:${ucGuess(it.key || it.name)}`;
     const st = c.icon_style;
     if (ic.startsWith('shi:')) {
       const n = ic.slice(4);
       if (st !== 'linie' && window.shiBild) {
         const u = window.shiBild(n, st) || window.shiBild(n, '3d-frei');
-        if (u) return `<img class="sym" src="${u}" alt="">`;
+        if (u) return `<img class="${cls}" src="${u}" alt="">`;
       }
-      return `<span class="sym ln"><ha-icon icon="${window.shiBild || st === 'linie' ? ic : UC_MDI_FALLBACK}"></ha-icon></span>`;
+      return `<span class="${cls} ln"><ha-icon icon="${window.shiBild || st === 'linie' ? ic : UC_MDI_FALLBACK}"></ha-icon></span>`;
     }
-    return `<span class="sym ln"><ha-icon icon="${ucEsc(ic)}"></ha-icon></span>`;
+    return `<span class="${cls} ln"><ha-icon icon="${ucEsc(ic)}"></ha-icon></span>`;
+  }
+
+  _badge(kind, busy) {
+    const k = busy ? 'busy' : kind;
+    const col = busy ? UC_COL.busy : UC_COL[k];
+    return `<span class="bg" style="--s:${col}"><svg viewBox="0 0 24 24"><path d="${UC_BADGE[k]}"/></svg></span>`;
   }
 
   _tile(it) {
-    const col = it.busy ? UC_COL.busy : UC_COL[it.kind];
-    const ver = it.kind === 'upd' ? `${ucEsc(it.inst)} → ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : '–';
-    const txt = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : it.kind === 'upd' ? 'Update' : it.kind === 'ok' ? 'Aktuell' : 'Nicht verfügbar';
-    return `<div class="t tap${this._config.show_icons ? ' si' : ''}${it.kind === 'na' ? ' na' : ''}" data-e="${ucEsc(it.entity)}" style="--s:${col}">
-      <div class="ti">${this._config.show_icons ? this._sym(it) : ''}<div class="tn">${ucEsc(it.name)}</div><div class="tv">${ver}</div><div class="tk">${txt}</div></div>
+    const si = this._config.show_icons;
+    const ver = it.kind === 'upd' ? `${ucEsc(it.inst)} → ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
+    const sub = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : ver;
+    const mk = `<span class="kb${si ? '' : ' nb'}">${si ? this._sym(it, 'ico') : ''}${this._badge(it.kind, it.busy)}</span>`;
+    return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}">
+      ${mk}<div class="tt"><div class="tn ell">${ucEsc(it.name)}</div><div class="tv ell">${sub}</div></div>
       <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
   }
 
   _btn(k, label, icon) {
-    const r = this._run, asking = this._ask === k;
+    const asking = this._ask === k;
     const cls = asking ? 'b ask' : k === 'update' ? 'b main' : 'b';
-    return `<button class="${cls}" data-b="${k}" ${r.busy ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon><span>${asking ? 'Sicher? Nochmal tippen' : label}</span></button>`;
+    return `<button class="${cls}" data-b="${k}" ${this._run.busy ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon><span>${asking ? 'Sicher? Nochmal tippen' : label}</span></button>`;
   }
 
   _render() {
     if (!this._config || !this._box) return;
     const c = this._config, items = this._items();
     const n = items.filter((i) => i.kind === 'upd').length;
-    const r = this._run;
-    const sum = !this._hass ? '' : n ? `${n} ${n === 1 ? 'Update' : 'Updates'} verfügbar` : 'Alles aktuell';
-    const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
+    const r = this._run, ap = this._apps();
+    const busyAll = r.busy || items.some((i) => i.busy);
+    const kind = busyAll ? 'busy' : n ? 'upd' : 'ok';
+    const sum = !this._hass ? '' : busyAll ? 'Update läuft …' : n ? `${n} ${n === 1 ? 'Update' : 'Updates'} verfügbar` : 'Alles aktuell';
+    let sec = r.msg;
+    if (!sec && ap?.attributes) {
+      const a = ap.attributes, rc = String(a.last_rc ?? '');
+      sec = `Letzter Lauf: ${a.last_run || '–'}${rc && rc !== 'None' ? ` (${rc === '0' ? 'ok' : 'Fehler'})` : ''}`;
+    }
+    const pct = r.pct != null ? r.pct : r.total ? Math.round((r.done / r.total) * 100) : 0;
     const btns = UC_BUTTONS.filter(([k]) => c.buttons.includes(k));
-    ucPatchSafe(this._box, `<style></style>
-      <div class="kopf"><div class="kn ell">${ucEsc(c.name)}</div><div class="ks">${sum}</div></div>
+    if (c.log_path) btns.push(['log', 'Log', 'mdi:text-box-outline']);
+    const head = `<span class="kb${c.show_icons ? '' : ' nb'}">${c.show_icons ? this._sym({ icon: c.header_icon || 'shi:smart-home', name: '' }, 'ico') : ''}${this._badge(kind === 'busy' ? 'ok' : kind, kind === 'busy')}</span>`;
+    ucPatchSafe(this._box, `
+      <div class="kopf">${head}<div class="kt"><div class="kn ell">${ucEsc(sum)}</div><div class="ks ell">${ucEsc([c.name, sec].filter(Boolean).join(' · '))}</div></div></div>
       <div class="grid" style="--cols:${this._cols()}">${items.length ? items.map((i) => this._tile(i)).join('') : '<div class="leer">Keine Update-Entitäten gefunden.</div>'}</div>
-      <div class="st"><span class="ell">${ucEsc(r.msg)}</span><span>${r.total ? `${r.done} / ${r.total}` : ''}</span></div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="st"><span class="ell">${r.busy ? ucEsc(r.msg) : ''}</span><span>${r.busy && r.total ? `${r.done} / ${r.total}` : ''}</span></div>
+      <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>
       <div class="bt">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
-    this.style.setProperty('--acc', ucColor(c.accent_color));
     this._box.style.setProperty('--acc', ucColor(c.accent_color));
   }
 
@@ -271,6 +306,11 @@ class UpdateCard extends HTMLElement {
 
   _press(k) {
     if (this._run.busy) return;
+    if (k === 'log') {
+      window.history.pushState(null, '', c_path(this._config.log_path));
+      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+      return;
+    }
     if (k === 'restart' || k === 'update_restart') {
       if (this._ask !== k) {
         this._ask = k; this._render();
@@ -284,7 +324,7 @@ class UpdateCard extends HTMLElement {
   }
 
   async _job(k) {
-    this._set({ busy: true, key: k, done: 0, total: 0, msg: '', cur: '' });
+    this._set({ busy: true, key: k, done: 0, total: 0, msg: '', cur: '', pct: null });
     try {
       if (k === 'check') await this._check();
       else if (k === 'update') await this._install();
@@ -293,11 +333,12 @@ class UpdateCard extends HTMLElement {
     } catch (e) {
       this._set({ msg: `Fehler: ${e?.message || e}` });
     }
-    this._set({ busy: false, cur: '' });
+    this._set({ busy: false, cur: '', pct: null });
   }
 
   async _check() {
-    const ids = this._items().map((i) => i.entity);
+    const ids = this._items().filter((i) => !i.app).map((i) => i.entity);
+    if (this._config.apps_sensor) ids.push(this._config.apps_sensor);
     this._set({ msg: 'Prüfe auf neue Versionen …', total: ids.length, done: 0 });
     let n = 0;
     await Promise.allSettled(ids.map((id) => this._hass.callService('homeassistant', 'update_entity', { entity_id: id }).finally(() => this._set({ done: ++n }))));
@@ -305,18 +346,42 @@ class UpdateCard extends HTMLElement {
     this._set({ msg: `Geprüft um ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` });
   }
 
+  // Marketplace-Karten nacheinander installieren, danach die eigenen Apps (falls ein Apps-Sensor eingestellt ist)
   async _install() {
-    const todo = this._items().filter((i) => i.kind === 'upd');
-    if (!todo.length) { this._set({ msg: 'Alles aktuell' }); return { ok: 0, err: 0 }; }
-    this._set({ total: todo.length, done: 0 });
+    const all = this._items().filter((i) => i.kind === 'upd');
+    const todo = all.filter((i) => !i.app), apps = all.filter((i) => i.app);
+    if (!all.length) { this._set({ msg: 'Alles aktuell' }); return { ok: 0, err: 0 }; }
+    this._set({ total: todo.length + (apps.length ? 1 : 0), done: 0 });
     let ok = 0, err = 0;
     for (const it of todo) {
       this._set({ cur: it.entity, msg: `Installiere ${it.name} …` });
       try { await this._hass.callService('update', 'install', { entity_id: it.entity }); ok++; } catch (e) { err++; }
       this._set({ done: ok + err });
     }
-    this._set({ cur: '', msg: err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert` });
+    let txt = err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert`;
+    if (apps.length) {
+      this._set({ cur: '', msg: 'Apps werden aktualisiert …' });
+      try { await this._runApps(); ok += apps.length; txt = err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert`; } catch (e) { err++; txt = `Apps fehlgeschlagen: ${e?.message || e}`; }
+      this._set({ done: this._run.total });
+    }
+    this._set({ cur: '', msg: txt, pct: null });
     return { ok, err };
+  }
+
+  // Apps-Update auf dem Server starten und den Fortschritt aus dem Sensor mitlesen, bis der Lauf endet
+  async _runApps() {
+    const id = this._config.apps_sensor;
+    await this._hass.callService('shell_command', this._config.apps_command, {});
+    await UC_SLEEP(this._pollMs);
+    for (let i = 0; i < 400; i++) {
+      await this._hass.callService('homeassistant', 'update_entity', { entity_id: id });
+      await UC_SLEEP(this._pollMs);
+      const a = this._hass.states[id]?.attributes || {};
+      const p = a.progress || {};
+      this._set({ pct: Math.max(0, Math.min(100, Number(p.pct) || 0)), msg: p.text || 'Apps werden aktualisiert …' });
+      if (!a.running) return;
+    }
+    throw new Error('Zeitüberschreitung');
   }
 
   async _restart() {
@@ -324,6 +389,9 @@ class UpdateCard extends HTMLElement {
     await this._hass.callService('homeassistant', 'restart', {});
   }
 }
+const c_path = (p) => (String(p).startsWith('#') ? window.location.pathname + p : p);
+// Anzeigename einer App aus ihrem Kürzel
+const ucAppName = (k) => String(k || '').charAt(0).toUpperCase() + String(k || '').slice(1);
 
 // Eigener Name, damit die gemeinsamen Hilfsfunktionen eindeutig bleiben
 function ucPatchSafe(el, html) {
@@ -423,6 +491,9 @@ class UpdateCardEditor extends HTMLElement {
     }).join('');
     return `<div class="card pad"><em>GitHub-Benutzer für die automatische Liste</em><input type="text" data-cfg-text="owner" value="${ucEsc(this._config.owner || '')}" placeholder="z. B. dein GitHub-Name">
       <p>Ohne Einträge zeigt die Karte alle Marketplace-Updates dieses Benutzers; leer = alle mit GitHub-Link.</p></div>
+      <div class="card pad"><em>Eigene Apps (optional): Sensor mit dem Status</em><input type="text" data-cfg-text="apps_sensor" value="${ucEsc(this._config.apps_sensor || '')}" placeholder="z. B. sensor.apps_update">
+      <em>Log öffnen über (optional)</em><input type="text" data-cfg-text="log_path" value="${ucEsc(this._config.log_path || '')}" placeholder="z. B. #apps-update-log">
+      <p>Mit Sensor zeigt die Karte deine Apps mit an und aktualisiert sie über den Server-Befehl apps_update_starten mit.</p></div>
       <div class="list">${rows || '<p>Keine Einträge: die Karte zeigt automatisch die Update-Entitäten laut GitHub-Benutzer oben.</p>'}</div>
       <button class="add" data-new>Karte hinzufügen</button>
       <button class="add" data-find>Alle Marketplace-Karten übernehmen</button>
@@ -431,7 +502,7 @@ class UpdateCardEditor extends HTMLElement {
 
   _tabView() {
     const c = this._c;
-    return `<div class="card pad"><em>Titel</em><input type="text" data-cfg-text="name" value="${ucEsc(this._config.name ?? '')}" placeholder="Updates">
+    return `<div class="card pad"><em>Titel</em><input type="text" data-cfg-text="name" value="${ucEsc(this._config.name ?? '')}" placeholder="ohne Titel">
       <em>Kacheln je Zeile</em>${this._chips('data-cfg="columns" data-n', c.columns, [1, 2, 3, 4].map((n) => [n, String(n)]))}
       <p>Auf schmalen Bildschirmen werden es automatisch weniger, damit nichts abgeschnitten wird.</p>
       ${this._switch('data-cfg-bool="show_icons"', c.show_icons, 'Symbole anzeigen')}

@@ -7,7 +7,7 @@
 
 # Update Card
 
-Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrationen aus dem Marketplace: Kacheln mit Symbol, Version und Status, dazu Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant. Alle Updates lassen sich mit einem Tipp einspielen, statt jede Karte einzeln im Marketplace zu öffnen.
+Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrationen aus dem Marketplace: Kacheln mit Symbol, Version und Status, dazu Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant. Alle Updates lassen sich mit einem Tipp einspielen, statt jede Karte einzeln im Marketplace zu öffnen. Optional zeigt sie auch selbst gehostete Apps mit an und aktualisiert sie mit.
 
 <img src="docs/vorschau.png" width="48%" alt="Vorschau hell"> <img src="docs/vorschau-dunkel.png" width="48%" alt="Vorschau dunkel">
 
@@ -15,10 +15,11 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 
 ## Funktionen
 
-- Eine Kachel je Karte: Symbol, Name, installierte Version (bei Update „alt → neu“) und Status; ein farbiger Streifen zeigt den Zustand (grün aktuell, gelb Update verfügbar, blau wird installiert, grau nicht verfügbar)
+- Eine Kachel je Karte: Symbol, Name und installierte Version (bei Update „alt → neu“); eine Plakette am Symbol zeigt den Zustand (grünes Häkchen aktuell, gelber Pfeil Update verfügbar, blaue Pfeile wird installiert); die Kopfzeile fasst den Stand zusammen
 - Ohne Einträge zeigt die Karte automatisch die Update-Entitäten eines GitHub-Benutzers (`owner`), ohne Angabe alle mit GitHub-Link; auf Wunsch wählst du Karten, Reihenfolge, Namen und Symbole selbst
 - Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei allen Karten nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
 - Neustart-Knöpfe fragen vor dem Auslösen einmal nach (zweites Tippen innerhalb von 5 Sekunden)
+- Optional Apps: Mit einem Status-Sensor (siehe unten) erscheinen auch eigene Apps als Kacheln, und „Aktualisieren“ startet deren Update über einen Server-Befehl und zeigt den Fortschritt mit
 - Statuszeile mit Fortschrittsbalken während des Prüfens und Installierens; ein fehlgeschlagenes Update stoppt die übrigen nicht
 - Symbole aus den [Smart-Home-Icons](https://github.com/LinnFidelius/smart-home-icons) (ab 1.6.0), passend zum Namen automatisch gewählt, Stil wählbar (3D, 2D, Icon, Linie) oder abschaltbar; ohne die Smart-Home-Icons erscheint ein einfaches Symbol aus Home Assistant
 - Kachelzahl je Zeile einstellbar, auf schmalen Bildschirmen automatisch weniger; Namen werden umbrochen statt abgeschnitten
@@ -61,20 +62,24 @@ entities:
 
 | Option | Standard | Beschreibung |
 |---|---|---|
-| `name` | `Updates` | Titel der Karte |
+| `name` | – | Titel, steht in der Kopfzeile vor dem Status |
 | `owner` | – | GitHub-Benutzer für die automatische Liste; leer = alle Update-Entitäten mit GitHub-Link |
 | `entities` | – | Liste von Update-Entitäten (Text oder `entity`, `name`, `icon`); leer = automatische Liste nach `owner` |
 | `columns` | `2` | Kacheln je Zeile (1 bis 4). Auf schmalen Bildschirmen automatisch weniger |
 | `show_icons` | `true` | Symbole anzeigen |
 | `icon_style` | `3d-frei` | Symbolstil: `3d-frei`, `3d` (mit Sockel), `2d-frei`, `2d` (mit Sockel), `icon-frei`, `linie` |
 | `accent_color` | `#5B9BD5` | Hervorhebungsfarbe (Aktualisieren-Knopf, Fortschritt); im Editor aus der Palette wählbar, per YAML auch als Hex-Wert |
+| `apps_sensor` | – | Sensor mit dem Status deiner Apps, z. B. `sensor.apps_update`; Attribute: `running`, `progress` (`pct`, `text`), `apps` (Liste mit `app`, `running`, `available`, `state`) |
+| `apps_command` | `apps_update_starten` | Name des `shell_command`, der das Apps-Update startet |
+| `log_path` | – | Zeigt einen Log-Knopf, der diesen Pfad öffnet, z. B. `#apps-update-log` |
+| `header_icon` | – | Symbol der Kopfzeile, z. B. `shi:server` |
 | `buttons` | alle vier | Angezeigte Knöpfe: `check`, `update`, `update_restart`, `restart` |
 
 Je Eintrag in `entities`: `entity` (Pflicht), `name` (Anzeigename), `icon` (`shi:<name>` oder ein Home-Assistant-Symbol wie `mdi:update`; leer = automatisch nach Name).
 
 ## Hinweise zur Funktion
 
-- Die Karte ruft die Dienste `homeassistant.update_entity`, `update.install` und `homeassistant.restart` von Home Assistant auf. Installiert werden nur Entitäten mit Zustand „Update verfügbar“.
+- Die Karte ruft die Dienste `homeassistant.update_entity`, `update.install`, `homeassistant.restart` und mit Apps-Sensor den `shell_command` auf. Installiert werden nur Entitäten mit Zustand „Update verfügbar“.
 - Bei Integrationen (z. B. Shutter Plan) wird die neue Version erst nach einem Neustart von Home Assistant wirksam, dafür gibt es „Aktualisieren + Neustart“. Bei Dashboard-Karten genügt das Neuladen der App bzw. des Browsers.
 
 ## Weitere Karten dieser Reihe
