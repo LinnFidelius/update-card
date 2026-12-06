@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.0.0';
+const UC_VERSION = '1.1.0';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFE8A2', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -11,6 +11,7 @@ const UC_COL = { ok: '#C6E0B4', upd: '#FFE8A2', busy: '#9AC1E4', na: '#EDEDED', 
 const UC_DEFAULTS = {
   name: 'Updates',
   entities: [],
+  owner: '',
   columns: 2,
   show_icons: true,
   icon_style: '3d-frei',
@@ -29,6 +30,12 @@ const UC_BUTTONS = [
 // Symbol aus dem Namen der Karte raten (Smart-Home-Icons)
 const UC_GUESS = [[/rollla|shutter|rollo/i, 'rollladen'], [/energie|solar|pv/i, 'pv'], [/server|nas/i, 'serverschrank'], [/klima|raum|room|temp/i, 'temperatursensor'], [/./, 'smart-home']];
 const ucGuess = (name) => (UC_GUESS.find(([re]) => re.test(name || '')) || [0, 'smart-home'])[1];
+// Automatische Liste: Update-Entitäten mit GitHub-Link, optional nur von einem GitHub-Benutzer
+const ucAuto = (states, owner) => {
+  const o = String(owner || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`github\\.com/${o ? `${o}/` : ''}`, 'i');
+  return Object.keys(states || {}).filter((id) => id.startsWith('update.') && re.test(states[id].attributes?.release_url || '')).sort();
+};
 const UC_MDI_FALLBACK = 'mdi:update';
 
 const ucIsObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -196,7 +203,7 @@ class UpdateCard extends HTMLElement {
     if (!h) return [];
     let list = (this._config.entities || []).map((e) => (typeof e === 'string' ? { entity: e } : e)).filter((e) => e && e.entity);
     if (!list.length) {
-      list = Object.keys(h.states).filter((id) => id.startsWith('update.') && /github\.com/.test(h.states[id].attributes?.release_url || '')).sort().map((entity) => ({ entity }));
+      list = ucAuto(h.states, this._config.owner).map((entity) => ({ entity }));
     }
     return list.map((e) => {
       const s = h.states[e.entity], a = s?.attributes || {};
@@ -414,7 +421,9 @@ class UpdateCardEditor extends HTMLElement {
           ${this._foldBox(`sym${i}`, 'Symbol', this._picker(i, e.icon), `<span class="mini">${this._symOf(e, nameOf(e))}</span>`)}
           <div class="acts"><button class="del" data-del="${i}">Eintrag entfernen</button></div></div>` : ''}</div>`;
     }).join('');
-    return `<div class="list">${rows || '<p>Keine Einträge: die Karte zeigt automatisch alle Update-Entitäten mit GitHub-Link.</p>'}</div>
+    return `<div class="card pad"><em>GitHub-Benutzer für die automatische Liste</em><input type="text" data-cfg-text="owner" value="${ucEsc(this._config.owner || '')}" placeholder="z. B. dein GitHub-Name">
+      <p>Ohne Einträge zeigt die Karte alle Marketplace-Updates dieses Benutzers; leer = alle mit GitHub-Link.</p></div>
+      <div class="list">${rows || '<p>Keine Einträge: die Karte zeigt automatisch die Update-Entitäten laut GitHub-Benutzer oben.</p>'}</div>
       <button class="add" data-new>Karte hinzufügen</button>
       <button class="add" data-find>Alle Marketplace-Karten übernehmen</button>
       <p>Mit Einträgen bestimmst du Auswahl, Reihenfolge, Namen und Symbole selbst.</p>`;
@@ -489,7 +498,7 @@ class UpdateCardEditor extends HTMLElement {
   // Alle Update-Entitäten mit GitHub-Link übernehmen
   _findAll() {
     const st = this._hass?.states || {}, have = this._entities().map((e) => e.entity);
-    const add = Object.keys(st).filter((id) => id.startsWith('update.') && /github\.com/.test(st[id].attributes?.release_url || '') && !have.includes(id)).sort().map((entity) => ({ entity }));
+    const add = ucAuto(st, this._config.owner).filter((id) => !have.includes(id)).map((entity) => ({ entity }));
     if (!add.length) { window.alert('Keine weiteren Marketplace-Updates gefunden.'); return; }
     this._config = { ...this._config, entities: [...this._entities(), ...add] };
     this._fire(); this._render();

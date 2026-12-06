@@ -16,7 +16,7 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 ## Funktionen
 
 - Eine Kachel je Karte: Symbol, Name, installierte Version (bei Update „alt → neu“) und Status; ein farbiger Streifen zeigt den Zustand (grün aktuell, gelb Update verfügbar, blau wird installiert, grau nicht verfügbar)
-- Ohne Einstellung zeigt die Karte automatisch alle Update-Entitäten mit GitHub-Link; auf Wunsch wählst du Karten, Reihenfolge, Namen und Symbole selbst
+- Ohne Einträge zeigt die Karte automatisch die Update-Entitäten eines GitHub-Benutzers (`owner`), ohne Angabe alle mit GitHub-Link; auf Wunsch wählst du Karten, Reihenfolge, Namen und Symbole selbst
 - Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei allen Karten nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
 - Neustart-Knöpfe fragen vor dem Auslösen einmal nach (zweites Tippen innerhalb von 5 Sekunden)
 - Statuszeile mit Fortschrittsbalken während des Prüfens und Installierens; ein fehlgeschlagenes Update stoppt die übrigen nicht
@@ -42,11 +42,12 @@ Neue Versionen erscheinen als GitHub-Release. Der Marketplace zeigt sie als Upda
 
 ## Schnellstart
 
-Karte hinzufügen, fertig: ohne weitere Angaben erscheinen alle Marketplace-Updates. Alternativ per YAML:
+Karte hinzufügen und im Editor unter „Karten“ den GitHub-Benutzer eintragen, dessen Karten angezeigt werden sollen. Ohne Angabe erscheinen alle Marketplace-Updates. Alternativ per YAML:
 
 ```yaml
 type: custom:update-card
 name: Karten-Updates
+owner: dein-github-name              # nur Updates von diesem GitHub-Benutzer
 columns: 2
 buttons: [check, update, update_restart, restart]
 entities:
@@ -61,7 +62,8 @@ entities:
 | Option | Standard | Beschreibung |
 |---|---|---|
 | `name` | `Updates` | Titel der Karte |
-| `entities` | – | Liste von Update-Entitäten (Text oder `entity`, `name`, `icon`); leer = alle Update-Entitäten mit GitHub-Link |
+| `owner` | – | GitHub-Benutzer für die automatische Liste; leer = alle Update-Entitäten mit GitHub-Link |
+| `entities` | – | Liste von Update-Entitäten (Text oder `entity`, `name`, `icon`); leer = automatische Liste nach `owner` |
 | `columns` | `2` | Kacheln je Zeile (1 bis 4). Auf schmalen Bildschirmen automatisch weniger |
 | `show_icons` | `true` | Symbole anzeigen |
 | `icon_style` | `3d-frei` | Symbolstil: `3d-frei`, `3d` (mit Sockel), `2d-frei`, `2d` (mit Sockel), `icon-frei`, `linie` |
