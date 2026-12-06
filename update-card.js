@@ -1,0 +1,543 @@
+/*
+ * Update Card – Updates für Karten und Integrationen aus dem Marketplace auf einen Blick
+ * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
+ * Erstellt mit Claude (Anthropic). MIT-Lizenz.
+ */
+const UC_VERSION = '1.0.0';
+
+// Pastelltöne der Designfarben
+const UC_COL = { ok: '#C6E0B4', upd: '#FFE8A2', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
+
+const UC_DEFAULTS = {
+  name: 'Updates',
+  entities: [],
+  columns: 2,
+  show_icons: true,
+  icon_style: '3d-frei',
+  accent_color: UC_COL.accent,
+  buttons: ['check', 'update', 'update_restart', 'restart'],
+};
+
+// Knöpfe: Schlüssel, Beschriftung, Symbol
+const UC_BUTTONS = [
+  ['check', 'Neu prüfen', 'mdi:refresh'],
+  ['update', 'Aktualisieren', 'mdi:update'],
+  ['update_restart', 'Aktualisieren + Neustart', 'mdi:restart-alert'],
+  ['restart', 'Home Assistant neu starten', 'mdi:restart'],
+];
+
+// Symbol aus dem Namen der Karte raten (Smart-Home-Icons)
+const UC_GUESS = [[/rollla|shutter|rollo/i, 'rollladen'], [/energie|solar|pv/i, 'pv'], [/server|nas/i, 'serverschrank'], [/klima|raum|room|temp/i, 'temperatursensor'], [/./, 'smart-home']];
+const ucGuess = (name) => (UC_GUESS.find(([re]) => re.test(name || '')) || [0, 'smart-home'])[1];
+const UC_MDI_FALLBACK = 'mdi:update';
+
+const ucIsObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+function ucMerge(a, b) {
+  const o = { ...a };
+  for (const [k, v] of Object.entries(b || {})) o[k] = ucIsObj(v) && ucIsObj(a?.[k]) ? ucMerge(a[k], v) : v;
+  return o;
+}
+const ucEsc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ucNum = (v, d) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
+function ucPatch(el, html) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  ucMorph(el, t.content);
+}
+function ucMorph(a, b) {
+  const an = [...a.childNodes], bn = [...b.childNodes];
+  bn.forEach((y, i) => {
+    const x = an[i];
+    if (!x) { a.appendChild(y); return; }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { a.replaceChild(y, x); return; }
+    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+    for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    ucMorph(x, y);
+  });
+  for (let i = an.length - 1; i >= bn.length; i--) an[i].remove();
+}
+
+const UC_COLORS = ['#FFE8A2', '#FFC20D', '#FFFFCC', '#CC9900', '#EF8D4B', '#F8CBAD', '#FF9999', '#FFCCFF', '#CCCCFF', '#CCFFFF', '#BCDFCE', '#C6E0B4', '#9AC1E4', '#5B9BD5', '#8497B0', '#EDEDED'];
+const UC_COLORS_MORE = ['#F2F2F2', '#D9D9D9', '#BFBFBF', '#A6A6A6', '#808080', '#FFFFFF', '#FFF3B0', '#FFD54F', '#FFB300', '#FF8A65', '#E57373', '#81C784', '#4DD0E1', '#9575CD'];
+const ucColor = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v.toUpperCase() : UC_COL.accent);
+const ucHue = (h) => '#' + [0, 8, 4].map((n) => Math.round(255 * (0.75 - 0.25 * Math.max(-1, Math.min((n + h / 30) % 12 - 3, 9 - (n + h / 30) % 12, 1)))).toString(16).padStart(2, '0')).join('').toUpperCase();
+const UC_STYLES = [['3d-frei', '3D'], ['3d', '3D mit Sockel'], ['2d-frei', '2D'], ['2d', '2D mit Sockel'], ['icon-frei', 'Icon'], ['linie', 'Linie']];
+const ucChev = (up) => `<svg width="16" height="16" viewBox="0 0 24 24"><path d="${up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const UC_EDIT_CSS = `
+:host{display:block;font-size:14px;color:var(--primary-text-color);--soft:rgba(128,128,128,.14)}
+button{font:inherit;color:inherit;border:0;background:var(--soft);border-radius:12px;padding:8px 10px;cursor:pointer}
+button.sel{background:var(--acc);color:#000;font-weight:600}
+.tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:3px;background:var(--soft);border-radius:16px;margin-bottom:10px}
+.tabs button{background:none;padding:8px 2px;font-size:13px}.tabs button.sel{background:var(--acc)}
+p{font-size:12px;color:var(--secondary-text-color);margin:8px 2px}
+em{display:block;font-style:normal;font-size:12px;color:var(--secondary-text-color);margin:10px 0 4px}
+.list{display:flex;flex-direction:column;gap:6px}
+.card{background:var(--soft);border-radius:16px;overflow:hidden}.card.pad{padding:10px 12px;margin-bottom:8px}.card.drag{background:color-mix(in srgb,var(--acc) 35%,transparent);box-shadow:0 6px 16px #0006}
+.line{display:flex;align-items:stretch}.grip{background:none;font-size:16px;letter-spacing:-3px;padding:0 10px;touch-action:none;cursor:grab;color:var(--secondary-text-color)}
+.main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;text-align:left;padding:6px 10px 6px 0}
+.main>span:not(.mini){flex:1;min-width:0;display:flex;flex-direction:column}small{font-size:11px;color:var(--secondary-text-color)}
+.mini{width:32px;height:32px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--acc)}.mini img{width:32px;height:32px;object-fit:contain}
+.body{padding:0 12px 12px}
+.chips{display:flex;gap:4px}.chips button{flex:1;padding:8px 2px;font-size:13px}.chips.wrap{flex-wrap:wrap}.chips.wrap button{flex:none;padding:8px 12px}
+.sw{display:flex;align-items:center;gap:10px;padding:10px 0 2px;cursor:pointer}.sw span{flex:1}.sw input{position:absolute;opacity:0;width:0;height:0}
+.sw b{width:38px;height:22px;border-radius:22px;background:#80808066;position:relative;flex:none}.sw b::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:16px;background:#fff;transition:left .15s}
+.sw input:checked+b{background:var(--acc)}.sw input:checked+b::after{left:19px}.sw input:focus-visible+b{outline:2px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=number]{box-sizing:border-box;width:100%;font:inherit;color:var(--primary-text-color);background:var(--soft);border:1px solid var(--divider-color);border-radius:10px;padding:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.num span{display:block;font-size:12px;color:var(--secondary-text-color);margin:6px 0 3px}
+.fold{width:100%;display:flex;align-items:center;gap:10px;margin-top:10px;text-align:left}.fold>span:first-child{flex:1}.fold s{width:22px;height:22px;border-radius:7px;flex:none}
+.foldin{padding:4px 0 2px}
+.swatches{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}.swatches button{height:26px;min-width:0;padding:0;border-radius:7px}.swatches button.on{box-shadow:0 0 0 3px var(--primary-text-color)}
+.range{display:flex;align-items:center;gap:10px;margin-top:8px}.range input{flex:1}
+.range input.hue{-webkit-appearance:none;appearance:none;height:18px;border-radius:9px;background:linear-gradient(90deg,#f88,#ff8,#8f8,#8ff,#88f,#f8f,#f88)}.hue::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:26px;border-radius:5px;background:#fff;box-shadow:0 0 4px #0008}
+.hex{display:flex;gap:8px;align-items:center;margin-top:8px}.hex s{width:36px;height:36px;border-radius:10px;flex:none}
+.styles{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.styles button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:11px;color:var(--acc)}.styles button span{color:var(--primary-text-color)}.styles img{width:36px;height:36px;object-fit:contain}.styles button.sel span{color:#000}
+.syms{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;max-height:220px;overflow-y:auto;margin-top:6px;color:var(--acc)}.syms button{padding:4px;height:44px;display:flex;align-items:center;justify-content:center}.syms img{width:34px;height:34px;object-fit:contain}.syms .auto{font-size:11px}
+.add{width:100%;margin-top:8px}.acts{display:grid;grid-template-columns:1fr;gap:4px;margin-top:12px}.del{color:var(--error-color,#c33)}
+.foot{display:flex;justify-content:space-between;gap:8px;margin-top:14px;font-size:12px;color:var(--secondary-text-color)}.foot a{color:inherit}
+`;
+
+// ---------- Karte ----------
+const UC_CSS = `
+  :host { display:block; }
+  ha-card { padding:12px 14px; }
+  .uc { display:flex; flex-direction:column; color:var(--primary-text-color); font-size:12px; --acc:#5B9BD5; }
+  .tap { cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .kopf { display:flex; align-items:center; gap:8px; min-height:32px; margin-bottom:4px; }
+  .kn { flex:1; font-size:15px; font-weight:500; }
+  .ks { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
+  .grid { display:grid; grid-template-columns:repeat(var(--cols,2), minmax(0,1fr)); gap:8px; margin:2px 0 8px; }
+  .t { container-type:inline-size; position:relative; border-radius:12px; background:var(--secondary-background-color, #EDEDED); min-width:0; box-sizing:border-box; box-shadow:inset 4px 0 0 0 var(--s); overflow:hidden; }
+  .t.na { opacity:.6; }
+  .ti { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-areas:"s k" "n n" "v v"; align-items:center; gap:4px 8px; padding:8px 10px 11px 14px; }
+  .t:not(.si) .ti { grid-template-areas:"k k" "n n" "v v"; }
+  .sym { grid-area:s; width:40px; height:40px; object-fit:contain; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+  .ln { color:var(--acc); }
+  .tn { grid-area:n; font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+  .tv { grid-area:v; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; min-height:20px; overflow-wrap:anywhere; }
+  .tk { grid-area:k; justify-self:end; text-align:right; font-size:11px; opacity:.75; min-height:14px; }
+  @container (min-width: 230px) {
+    .si .ti { grid-template-areas:"s n" "s v" "s k"; column-gap:10px; }
+    .si .tk { justify-self:start; text-align:left; }
+  }
+  .pb { position:absolute; left:0; right:0; bottom:0; height:3px; }
+  .pb i { display:block; height:100%; background:var(--acc); width:0; transition:width .4s; }
+  .st { display:flex; justify-content:space-between; gap:8px; min-height:16px; font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
+  .bar { height:4px; border-radius:2px; background:var(--divider-color); margin:4px 0 10px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .4s; }
+  .bt { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+  .b { display:flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:6px 10px; border:0; border-radius:12px; font:inherit; font-size:13px; font-weight:500; text-align:center; background:var(--secondary-background-color, #EDEDED); color:var(--primary-text-color); cursor:pointer; }
+  .b.main { background:var(--acc); color:#000; }
+  .b.ask { background:#FFE8A2; color:#000; }
+  .b:disabled { opacity:.5; cursor:default; }
+  .b ha-icon { --mdc-icon-size:20px; flex:none; }
+  .leer { opacity:.6; padding:12px 0; text-align:center; }
+`;
+
+class UpdateCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this._config = null; this._hass = null;
+    this._run = { busy: false, msg: '', done: 0, total: 0, cur: '', key: '' };
+    this._ask = ''; this._w = 0;
+  }
+
+  static getConfigElement() { return document.createElement('update-card-editor'); }
+  static getStubConfig() { return { type: 'custom:update-card' }; }
+  getCardSize() { return 6; }
+
+  setConfig(config) {
+    this._config = ucMerge(UC_DEFAULTS, config || {});
+    if (!Array.isArray(this._config.buttons)) this._config.buttons = UC_DEFAULTS.buttons;
+    this._build();
+    this._render();
+  }
+
+  set hass(h) {
+    const first = !this._hass;
+    this._hass = h;
+    if (first) { this._render(); return; }
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this._render(); });
+  }
+
+  connectedCallback() {
+    if (typeof ResizeObserver === 'undefined' || this._ro) return;
+    this._ro = new ResizeObserver((es) => {
+      const w = Math.round(es[0].contentRect.width);
+      if (w && Math.abs(w - this._w) > 4) { this._w = w; this._render(); }
+    });
+    this._ro.observe(this);
+  }
+  disconnectedCallback() { if (this._ro) { this._ro.disconnect(); this._ro = null; } }
+
+  _build() {
+    this.shadowRoot.innerHTML = `<style>${UC_CSS}</style><ha-card><div class="uc"></div></ha-card>`;
+    this._box = this.shadowRoot.querySelector('.uc');
+    this._box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-b]');
+      if (b) { this._press(b.dataset.b); return; }
+      const t = e.target.closest('[data-e]');
+      if (t) this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: t.dataset.e }, bubbles: true, composed: true }));
+    });
+  }
+
+  _cols() {
+    const n = this._config.columns;
+    const w = this._w || this.clientWidth || 400;
+    return Math.max(1, Math.min(n, Math.floor(w / 150)));
+  }
+
+  // Liste der Karten: aus der Konfiguration, sonst alle Update-Entitäten mit GitHub-Link
+  _items() {
+    const h = this._hass;
+    if (!h) return [];
+    let list = (this._config.entities || []).map((e) => (typeof e === 'string' ? { entity: e } : e)).filter((e) => e && e.entity);
+    if (!list.length) {
+      list = Object.keys(h.states).filter((id) => id.startsWith('update.') && /github\.com/.test(h.states[id].attributes?.release_url || '')).sort().map((entity) => ({ entity }));
+    }
+    return list.map((e) => {
+      const s = h.states[e.entity], a = s?.attributes || {};
+      const st = s ? s.state : 'unavailable';
+      const kind = st === 'on' ? 'upd' : st === 'off' ? 'ok' : 'na';
+      const pct = Number.isFinite(Number(a.update_percentage)) && a.update_percentage !== null ? Number(a.update_percentage) : null;
+      const busy = !!a.in_progress || this._run.cur === e.entity;
+      return {
+        entity: e.entity, icon: e.icon, kind, busy, pct,
+        name: e.name || a.friendly_name || e.entity,
+        inst: a.installed_version || '', latest: a.latest_version || '',
+      };
+    });
+  }
+
+  _sym(it) {
+    const c = this._config;
+    const ic = it.icon || `shi:${ucGuess(it.name)}`;
+    const st = c.icon_style;
+    if (ic.startsWith('shi:')) {
+      const n = ic.slice(4);
+      if (st !== 'linie' && window.shiBild) {
+        const u = window.shiBild(n, st) || window.shiBild(n, '3d-frei');
+        if (u) return `<img class="sym" src="${u}" alt="">`;
+      }
+      return `<span class="sym ln"><ha-icon icon="${window.shiBild || st === 'linie' ? ic : UC_MDI_FALLBACK}"></ha-icon></span>`;
+    }
+    return `<span class="sym ln"><ha-icon icon="${ucEsc(ic)}"></ha-icon></span>`;
+  }
+
+  _tile(it) {
+    const col = it.busy ? UC_COL.busy : UC_COL[it.kind];
+    const ver = it.kind === 'upd' ? `${ucEsc(it.inst)} → ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : '–';
+    const txt = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : it.kind === 'upd' ? 'Update' : it.kind === 'ok' ? 'Aktuell' : 'Nicht verfügbar';
+    return `<div class="t tap${this._config.show_icons ? ' si' : ''}${it.kind === 'na' ? ' na' : ''}" data-e="${ucEsc(it.entity)}" style="--s:${col}">
+      <div class="ti">${this._config.show_icons ? this._sym(it) : ''}<div class="tn">${ucEsc(it.name)}</div><div class="tv">${ver}</div><div class="tk">${txt}</div></div>
+      <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
+  }
+
+  _btn(k, label, icon) {
+    const r = this._run, asking = this._ask === k;
+    const cls = asking ? 'b ask' : k === 'update' ? 'b main' : 'b';
+    return `<button class="${cls}" data-b="${k}" ${r.busy ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon><span>${asking ? 'Sicher? Nochmal tippen' : label}</span></button>`;
+  }
+
+  _render() {
+    if (!this._config || !this._box) return;
+    const c = this._config, items = this._items();
+    const n = items.filter((i) => i.kind === 'upd').length;
+    const r = this._run;
+    const sum = !this._hass ? '' : n ? `${n} ${n === 1 ? 'Update' : 'Updates'} verfügbar` : 'Alles aktuell';
+    const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
+    const btns = UC_BUTTONS.filter(([k]) => c.buttons.includes(k));
+    ucPatchSafe(this._box, `<style></style>
+      <div class="kopf"><div class="kn ell">${ucEsc(c.name)}</div><div class="ks">${sum}</div></div>
+      <div class="grid" style="--cols:${this._cols()}">${items.length ? items.map((i) => this._tile(i)).join('') : '<div class="leer">Keine Update-Entitäten gefunden.</div>'}</div>
+      <div class="st"><span class="ell">${ucEsc(r.msg)}</span><span>${r.total ? `${r.done} / ${r.total}` : ''}</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="bt">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
+    this.style.setProperty('--acc', ucColor(c.accent_color));
+    this._box.style.setProperty('--acc', ucColor(c.accent_color));
+  }
+
+  _set(p) { Object.assign(this._run, p); this._render(); }
+
+  _press(k) {
+    if (this._run.busy) return;
+    if (k === 'restart' || k === 'update_restart') {
+      if (this._ask !== k) {
+        this._ask = k; this._render();
+        clearTimeout(this._askT);
+        this._askT = setTimeout(() => { this._ask = ''; this._render(); }, 5000);
+        return;
+      }
+      clearTimeout(this._askT); this._ask = '';
+    }
+    this._job(k);
+  }
+
+  async _job(k) {
+    this._set({ busy: true, key: k, done: 0, total: 0, msg: '', cur: '' });
+    try {
+      if (k === 'check') await this._check();
+      else if (k === 'update') await this._install();
+      else if (k === 'update_restart') { const res = await this._install(); if (!res.err) await this._restart(); }
+      else if (k === 'restart') await this._restart();
+    } catch (e) {
+      this._set({ msg: `Fehler: ${e?.message || e}` });
+    }
+    this._set({ busy: false, cur: '' });
+  }
+
+  async _check() {
+    const ids = this._items().map((i) => i.entity);
+    this._set({ msg: 'Prüfe auf neue Versionen …', total: ids.length, done: 0 });
+    let n = 0;
+    await Promise.allSettled(ids.map((id) => this._hass.callService('homeassistant', 'update_entity', { entity_id: id }).finally(() => this._set({ done: ++n }))));
+    const d = new Date();
+    this._set({ msg: `Geprüft um ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` });
+  }
+
+  async _install() {
+    const todo = this._items().filter((i) => i.kind === 'upd');
+    if (!todo.length) { this._set({ msg: 'Alles aktuell' }); return { ok: 0, err: 0 }; }
+    this._set({ total: todo.length, done: 0 });
+    let ok = 0, err = 0;
+    for (const it of todo) {
+      this._set({ cur: it.entity, msg: `Installiere ${it.name} …` });
+      try { await this._hass.callService('update', 'install', { entity_id: it.entity }); ok++; } catch (e) { err++; }
+      this._set({ done: ok + err });
+    }
+    this._set({ cur: '', msg: err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert` });
+    return { ok, err };
+  }
+
+  async _restart() {
+    this._set({ msg: 'Home Assistant startet neu …' });
+    await this._hass.callService('homeassistant', 'restart', {});
+  }
+}
+
+// Eigener Name, damit die gemeinsamen Hilfsfunktionen eindeutig bleiben
+function ucPatchSafe(el, html) {
+  const t = document.createElement('template');
+  t.innerHTML = html.replace('<style></style>', '');
+  ucMorph(el, t.content);
+}
+
+// ---------- Editor ----------
+const UC_LABELS = { entity: 'Update-Entität' };
+const UC_ENTITY_SCHEMA = [{ name: 'entity', selector: { entity: { domain: 'update' } } }];
+
+class UpdateCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this._config = {}; this._hass = null; this._tab = 'cards'; this._fold = ''; this._open = -1; this._last = '';
+  }
+
+  setConfig(config) {
+    if (this._last && JSON.stringify(config) === this._last) return;   // eigenes Echo nicht neu zeichnen
+    this._config = JSON.parse(JSON.stringify(config || {}));
+    this._render();
+  }
+
+  set hass(h) {
+    const first = !this._hass;
+    this._hass = h;
+    this.shadowRoot.querySelectorAll('ha-form').forEach((f) => { f.hass = h; });
+    if (first) { this._loadHa(); this._render(); }
+  }
+
+  async _loadHa() {
+    if (customElements.get('ha-form') && customElements.get('ha-entity-picker')) return;
+    try {
+      const helpers = await window.loadCardHelpers();
+      const card = await helpers.createCardElement({ type: 'entities', entities: [] });
+      await card.constructor.getConfigElement();
+      this._render();
+    } catch (e) { /* ignorieren */ }
+  }
+
+  get _c() { return ucMerge(UC_DEFAULTS, this._config); }
+
+  _chips(attr, current, options) {
+    return `<div class="chips">${options.map(([v, t]) => `<button ${attr} data-v="${ucEsc(v)}" class="${String(current) === String(v) ? 'sel' : ''}" aria-pressed="${String(current) === String(v)}">${t}</button>`).join('')}</div>`;
+  }
+  _switch(attr, on, label) { return `<label class="sw"><span>${label}</span><input type="checkbox" ${attr} ${on ? 'checked' : ''}><b></b></label>`; }
+
+  _symImg(name, style) {
+    const st = style || this._c.icon_style;
+    if (st === 'linie') return `<ha-icon icon="shi:${ucEsc(name)}" style="--mdc-icon-size:26px"></ha-icon>`;
+    const u = window.shiBild ? (window.shiBild(name, st) || window.shiBild(name, '3d-frei')) : '';
+    return u ? `<img src="${u}" alt="">` : '';
+  }
+  _symOf(e, name) {
+    const ic = e.icon || `shi:${ucGuess(name)}`;
+    if (ic.startsWith('shi:')) return this._symImg(ic.slice(4));
+    return `<ha-icon icon="${ucEsc(ic)}" style="--mdc-icon-size:24px"></ha-icon>`;
+  }
+
+  _picker(i, current) {
+    const names = window.shiBilder ? window.shiBilder('3d-frei') : [];
+    const a = `data-pick="${i}"`;
+    const sel = (v) => (String(current || '') === v ? ' sel' : '');
+    return `<div class="syms"><button ${a} data-v="" class="auto${sel('')}">Auto</button>${names.map((n) => `<button ${a} data-v="shi:${n}" class="${sel(`shi:${n}`)}" title="${n}">${this._symImg(n)}</button>`).join('')}</div>
+      ${names.length ? '' : '<p>Für die Bildsymbole die Smart-Home-Icons (ab 1.6.0) über den Marketplace installieren.</p>'}
+      <em>Oder Symbol aus Home Assistant, z. B. mdi:update</em><input type="text" data-pick-text="${i}" value="${current && !String(current).startsWith('shi:') ? ucEsc(current) : ''}" placeholder="mdi:…">`;
+  }
+
+  _foldBox(key, label, inner, right = '') {
+    const open = this._fold === key;
+    return `<button class="fold" data-fold="${key}" aria-expanded="${open}"><span>${label}</span>${right}${ucChev(open)}</button>${open ? `<div class="foldin">${inner}</div>` : ''}`;
+  }
+
+  _colorPicker(cur) {
+    const c = ucColor(cur);
+    return this._foldBox('color', 'Farbe der Hervorhebung', `<div class="swatches">${[...UC_COLORS, ...UC_COLORS_MORE].map((x) => `<button data-color="${x}" style="background:${x}" class="${c === x ? 'on' : ''}" aria-label="${x}"></button>`).join('')}</div>
+      <em>Frei wählen</em><div class="range"><input class="hue" type="range" min="0" max="100" value="12" data-hue aria-label="Farbton"></div>
+      <div class="hex"><s style="background:${c}"></s><input type="text" data-hex value="${c}" maxlength="7" aria-label="Farbcode"></div>`, `<s style="background:${c}"></s>`);
+  }
+
+  // ---------- Reiter ----------
+  _entities() { return (this._config.entities || []).map((e) => (typeof e === 'string' ? { entity: e } : e)); }
+
+  _tabCards() {
+    const list = this._entities();
+    const nameOf = (e) => e.name || this._hass?.states?.[e.entity]?.attributes?.friendly_name || e.entity || 'Neu';
+    const rows = list.map((e, i) => {
+      const open = this._open === i;
+      return `<div class="card" data-row="${i}" data-k="entities"><div class="line"><button class="grip" aria-label="Verschieben">⋮⋮</button>
+        <button class="main" data-openrow="${i}" aria-expanded="${open}"><span class="mini">${this._symOf(e, nameOf(e))}</span><span class="ell">${ucEsc(nameOf(e))}<small>${ucEsc(e.entity || 'noch keine Entität')}</small></span>${ucChev(open)}</button></div>
+        ${open ? `<div class="body"><div class="haf" data-i="${i}"></div>
+          <em>Anzeigename</em><input type="text" data-name="${i}" value="${ucEsc(e.name || '')}" placeholder="Name aus Home Assistant">
+          ${this._foldBox(`sym${i}`, 'Symbol', this._picker(i, e.icon), `<span class="mini">${this._symOf(e, nameOf(e))}</span>`)}
+          <div class="acts"><button class="del" data-del="${i}">Eintrag entfernen</button></div></div>` : ''}</div>`;
+    }).join('');
+    return `<div class="list">${rows || '<p>Keine Einträge: die Karte zeigt automatisch alle Update-Entitäten mit GitHub-Link.</p>'}</div>
+      <button class="add" data-new>Karte hinzufügen</button>
+      <button class="add" data-find>Alle Marketplace-Karten übernehmen</button>
+      <p>Mit Einträgen bestimmst du Auswahl, Reihenfolge, Namen und Symbole selbst.</p>`;
+  }
+
+  _tabView() {
+    const c = this._c;
+    return `<div class="card pad"><em>Titel</em><input type="text" data-cfg-text="name" value="${ucEsc(this._config.name ?? '')}" placeholder="Updates">
+      <em>Kacheln je Zeile</em>${this._chips('data-cfg="columns" data-n', c.columns, [1, 2, 3, 4].map((n) => [n, String(n)]))}
+      <p>Auf schmalen Bildschirmen werden es automatisch weniger, damit nichts abgeschnitten wird.</p>
+      ${this._switch('data-cfg-bool="show_icons"', c.show_icons, 'Symbole anzeigen')}
+      ${c.show_icons ? `<em>Symbolstil</em><div class="styles">${UC_STYLES.map(([v, t]) => `<button data-cfg="icon_style" data-v="${v}" class="${c.icon_style === v ? 'sel' : ''}">${this._symImg('smart-home', v)}<span>${t}</span></button>`).join('')}</div>` : ''}
+      ${this._colorPicker(c.accent_color)}</div>
+      <div class="card pad"><em>Knöpfe</em>${UC_BUTTONS.map(([k, l]) => this._switch(`data-btn="${k}"`, c.buttons.includes(k), l)).join('')}
+      <p>Neustart-Knöpfe fragen vor dem Auslösen noch einmal nach.</p></div>`;
+  }
+
+  _render() {
+    if (!this._hass) return;
+    const tabs = [['cards', 'Karten'], ['view', 'Anzeige']];
+    const body = this._tab === 'cards' ? this._tabCards() : this._tabView();
+    this.shadowRoot.innerHTML = `<style>${UC_EDIT_CSS}:host{--acc:${ucColor(this._c.accent_color)}}</style><div class="tabs">${tabs.map(([k, t]) => `<button data-tab="${k}" class="${this._tab === k ? 'sel' : ''}">${t}</button>`).join('')}</div>
+      ${body}<div class="foot"><a href="https://github.com/LinnFidelius/update-card/issues/new/choose" target="_blank" rel="noopener">Fehler melden oder Wunsch äußern</a><span>Update Card ${UC_VERSION}</span></div>`;
+    this.shadowRoot.querySelectorAll('.haf').forEach((el) => {
+      const i = Number(el.dataset.i), e = this._entities()[i] || {};
+      const f = document.createElement('ha-form');
+      f.hass = this._hass;
+      f.schema = UC_ENTITY_SCHEMA;
+      f.computeLabel = (s) => UC_LABELS[s.name] || s.name;
+      f.data = { entity: e.entity || '' };
+      f.addEventListener('value-changed', (ev) => { ev.stopPropagation(); this._entSet(i, 'entity', ev.detail.value?.entity, false); });
+      el.appendChild(f);
+    });
+    this._bind();
+  }
+
+  // ---------- Ändern ----------
+  _setPath(path, v) {
+    const cfg = { ...this._config };
+    if (v === '' || v === undefined || v === null) delete cfg[path]; else cfg[path] = v;
+    this._config = cfg; this._fire(); this._render();
+  }
+  _entSet(i, k, v, render = true) {
+    const l = this._entities(); const e = { ...(l[i] || {}) };
+    if (v === '' || v === undefined || v === null) delete e[k]; else e[k] = v;
+    l[i] = e; this._config = { ...this._config, entities: l };
+    this._fire(); if (render) this._render();
+  }
+
+  _bind() {
+    const q = (sel, ev, fn) => this.shadowRoot.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));
+    q('[data-tab]', 'click', (el) => { this._tab = el.dataset.tab; this._fold = ''; this._render(); });
+    q('[data-fold]', 'click', (el) => { this._fold = this._fold === el.dataset.fold ? '' : el.dataset.fold; this._render(); });
+    q('[data-cfg]', 'click', (el) => this._setPath(el.dataset.cfg, el.hasAttribute('data-n') ? Number(el.dataset.v) : el.dataset.v));
+    q('[data-cfg-text]', 'change', (el) => this._setPath(el.dataset.cfgText, el.value.trim()));
+    q('[data-cfg-bool]', 'change', (el) => this._setPath(el.dataset.cfgBool, el.checked));
+    q('[data-btn]', 'change', () => this._setPath('buttons', UC_BUTTONS.map(([k]) => k).filter((k) => this.shadowRoot.querySelector(`[data-btn="${k}"]`).checked)));
+    q('[data-color]', 'click', (el) => this._setPath('accent_color', el.dataset.color));
+    q('[data-hue]', 'input', (el) => { const c = ucHue(el.value * 3.6), box = el.closest('.foldin'); box.querySelector('.hex s').style.background = c; box.querySelector('[data-hex]').value = c; });
+    q('[data-hue]', 'change', (el) => this._setPath('accent_color', ucHue(el.value * 3.6)));
+    q('[data-hex]', 'change', (el) => { const v = el.value.trim().replace(/^#?/, '#').toUpperCase(); if (ucColor(v) === v) this._setPath('accent_color', v); else el.value = ucColor(this._c.accent_color); });
+    q('[data-openrow]', 'click', (el) => { const i = Number(el.dataset.openrow); this._open = this._open === i ? -1 : i; this._fold = ''; this._render(); });
+    q('[data-name]', 'change', (el) => this._entSet(Number(el.dataset.name), 'name', el.value.trim()));
+    q('[data-pick]', 'click', (el) => this._entSet(Number(el.dataset.pick), 'icon', el.dataset.v));
+    q('[data-pick-text]', 'change', (el) => this._entSet(Number(el.dataset.pickText), 'icon', el.value.trim()));
+    q('[data-del]', 'click', (el) => { const l = this._entities(); l.splice(Number(el.dataset.del), 1); this._config = { ...this._config, entities: l }; this._open = -1; this._fire(); this._render(); });
+    q('[data-new]', 'click', () => { const l = [...this._entities(), {}]; this._config = { ...this._config, entities: l }; this._open = l.length - 1; this._fire(); this._render(); });
+    q('[data-find]', 'click', () => this._findAll());
+    q('.grip', 'pointerdown', (el, e) => this._drag(el, e));
+  }
+
+  // Alle Update-Entitäten mit GitHub-Link übernehmen
+  _findAll() {
+    const st = this._hass?.states || {}, have = this._entities().map((e) => e.entity);
+    const add = Object.keys(st).filter((id) => id.startsWith('update.') && /github\.com/.test(st[id].attributes?.release_url || '') && !have.includes(id)).sort().map((entity) => ({ entity }));
+    if (!add.length) { window.alert('Keine weiteren Marketplace-Updates gefunden.'); return; }
+    this._config = { ...this._config, entities: [...this._entities(), ...add] };
+    this._fire(); this._render();
+  }
+
+  // Verschieben per Griff (wie bei Shutter Plan)
+  _drag(grip, ev) {
+    ev.preventDefault();
+    const row = grip.closest('[data-row]'), list = row.parentElement;
+    grip.setPointerCapture(ev.pointerId);
+    row.classList.add('drag');
+    const move = (e) => {
+      const before = [...list.children].find((el) => el !== row && e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2);
+      if (before !== row.nextElementSibling) {
+        const rest = [...list.children].filter((el) => el !== row);
+        const at = before ? rest.indexOf(before) : rest.length;
+        rest.slice(0, at).forEach((el) => list.insertBefore(el, row));
+        rest.slice(at).reverse().forEach((el) => list.insertBefore(el, row.nextElementSibling));
+      }
+    };
+    const end = () => {
+      grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
+      const old = this._entities();
+      this._config = { ...this._config, entities: [...list.children].map((el) => old[Number(el.dataset.row)]) };
+      this._open = -1; this._fire(); this._render();
+    };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+  }
+
+  _fire() {
+    // nur Abweichungen von den Vorgaben speichern
+    const out = { type: this._config.type || 'custom:update-card' };
+    for (const [k, v] of Object.entries(this._config)) {
+      if (k === 'type') continue;
+      if (k === 'entities') { const l = (v || []).filter((e) => e && e.entity); if (l.length) out[k] = l.map((e) => (Object.keys(e).length === 1 ? e.entity : e)); continue; }
+      if (v === '' || v === undefined || v === null) continue;
+      if (JSON.stringify(v) === JSON.stringify(UC_DEFAULTS[k])) continue;
+      out[k] = v;
+    }
+    this._last = JSON.stringify(out);
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: out }, bubbles: true, composed: true }));
+  }
+}
+
+if (!customElements.get('update-card')) customElements.define('update-card', UpdateCard);
+if (!customElements.get('update-card-editor')) customElements.define('update-card-editor', UpdateCardEditor);
+window.customCards = window.customCards || [];
+if (!window.customCards.find((c) => c.type === 'update-card')) {
+  window.customCards.push({ type: 'update-card', name: 'Update Card', description: 'Updates für Karten und Integrationen: Version, Status, Aktualisieren und Neustart', preview: false });
+}
+console.info(`%c UPDATE-CARD %c ${UC_VERSION} `, 'background:#5B9BD5;color:#000;font-weight:bold', 'background:#C6E0B4;color:#000');

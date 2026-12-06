@@ -1,0 +1,95 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/banner-dark.svg">
+    <img src="assets/logo/banner.svg" alt="Update Card" width="520">
+  </picture>
+</p>
+
+# Update Card
+
+Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrationen aus dem Marketplace: Kacheln mit Symbol, Version und Status, dazu Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant. Alle Updates lassen sich mit einem Tipp einspielen, statt jede Karte einzeln im Marketplace zu öffnen.
+
+<img src="docs/vorschau.png" width="48%" alt="Vorschau hell"> <img src="docs/vorschau-dunkel.png" width="48%" alt="Vorschau dunkel">
+
+<img src="docs/vorschau-lauf.png" width="48%" alt="Während der Installation">
+
+## Funktionen
+
+- Eine Kachel je Karte: Symbol, Name, installierte Version (bei Update „alt → neu“) und Status; ein farbiger Streifen zeigt den Zustand (grün aktuell, gelb Update verfügbar, blau wird installiert, grau nicht verfügbar)
+- Ohne Einstellung zeigt die Karte automatisch alle Update-Entitäten mit GitHub-Link; auf Wunsch wählst du Karten, Reihenfolge, Namen und Symbole selbst
+- Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei allen Karten nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
+- Neustart-Knöpfe fragen vor dem Auslösen einmal nach (zweites Tippen innerhalb von 5 Sekunden)
+- Statuszeile mit Fortschrittsbalken während des Prüfens und Installierens; ein fehlgeschlagenes Update stoppt die übrigen nicht
+- Symbole aus den [Smart-Home-Icons](https://github.com/LinnFidelius/smart-home-icons) (ab 1.6.0), passend zum Namen automatisch gewählt, Stil wählbar (3D, 2D, Icon, Linie) oder abschaltbar; ohne die Smart-Home-Icons erscheint ein einfaches Symbol aus Home Assistant
+- Kachelzahl je Zeile einstellbar, auf schmalen Bildschirmen automatisch weniger; Namen werden umbrochen statt abgeschnitten
+- Heller und dunkler Modus, ruhige Darstellung ohne springende Elemente
+- Grafischer Editor mit Reitern (Karten, Anzeige), Farbauswahl aus der Palette und Entitätssuche von Home Assistant
+
+## Installation über den Marketplace
+
+Ab Home Assistant 2026.11 (vorher HACS):
+
+1. Einstellungen → Marketplace → „Über Link hinzufügen“
+2. Repository: `https://github.com/LinnFidelius/update-card`, Typ: Dashboard
+3. „Update Card“ installieren und die App neu laden
+4. Karte hinzufügen → „Update Card“
+
+Mit HACS vor 2026.11 genauso über „Benutzerdefinierte Repositories“.
+
+## Updates
+
+Neue Versionen erscheinen als GitHub-Release. Der Marketplace zeigt sie als Update an; nach dem Aktualisieren die App bzw. den Browser neu laden.
+
+## Schnellstart
+
+Karte hinzufügen, fertig: ohne weitere Angaben erscheinen alle Marketplace-Updates. Alternativ per YAML:
+
+```yaml
+type: custom:update-card
+name: Karten-Updates
+columns: 2
+buttons: [check, update, update_restart, restart]
+entities:
+  - update.meine_karte                 # Kurzschreibweise
+  - entity: update.meine_integration
+    name: Meine Integration            # eigener Name
+    icon: shi:smart-home               # Symbol aus den Smart-Home-Icons
+```
+
+## Alle Optionen
+
+| Option | Standard | Beschreibung |
+|---|---|---|
+| `name` | `Updates` | Titel der Karte |
+| `entities` | – | Liste von Update-Entitäten (Text oder `entity`, `name`, `icon`); leer = alle Update-Entitäten mit GitHub-Link |
+| `columns` | `2` | Kacheln je Zeile (1 bis 4). Auf schmalen Bildschirmen automatisch weniger |
+| `show_icons` | `true` | Symbole anzeigen |
+| `icon_style` | `3d-frei` | Symbolstil: `3d-frei`, `3d` (mit Sockel), `2d-frei`, `2d` (mit Sockel), `icon-frei`, `linie` |
+| `accent_color` | `#5B9BD5` | Hervorhebungsfarbe (Aktualisieren-Knopf, Fortschritt); im Editor aus der Palette wählbar, per YAML auch als Hex-Wert |
+| `buttons` | alle vier | Angezeigte Knöpfe: `check`, `update`, `update_restart`, `restart` |
+
+Je Eintrag in `entities`: `entity` (Pflicht), `name` (Anzeigename), `icon` (`shi:<name>` oder ein Home-Assistant-Symbol wie `mdi:update`; leer = automatisch nach Name).
+
+## Hinweise zur Funktion
+
+- Die Karte ruft die Dienste `homeassistant.update_entity`, `update.install` und `homeassistant.restart` von Home Assistant auf. Installiert werden nur Entitäten mit Zustand „Update verfügbar“.
+- Bei Integrationen (z. B. Shutter Plan) wird die neue Version erst nach einem Neustart von Home Assistant wirksam, dafür gibt es „Aktualisieren + Neustart“. Bei Dashboard-Karten genügt das Neuladen der App bzw. des Browsers.
+
+## Weitere Karten dieser Reihe
+
+- [Shutter Plan](https://github.com/LinnFidelius/shutter-plan): Rollläden nach Sonne und Zeitfenster
+- [Energiefluss Card](https://github.com/LinnFidelius/energiefluss-card): Energiefluss im Stil der SMA-App
+- [Server Card](https://github.com/LinnFidelius/server-card): Hypervisor und NAS auf einen Blick
+- [Room Climate Card](https://github.com/LinnFidelius/room-climate-card): Raumklima nach Stockwerken
+- [Smart-Home-Icons](https://github.com/LinnFidelius/smart-home-icons): Symbole und Icons im einheitlichen Stil
+
+## Hinweise
+
+- Code und Texte dieses Projekts wurden mit Claude (KI von Anthropic) erstellt und vom Betreiber des Repositorys geprüft und getestet.
+- Privates Hobbyprojekt ohne Gewähr und ohne Support-Zusage. Nutzung auf eigene Verantwortung.
+- Kein offizielles Home-Assistant-Projekt und mit keinem Hersteller verbunden.
+- Die Karte sendet keine Daten nach außen.
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).
