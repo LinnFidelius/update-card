@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.3.0';
+const UC_VERSION = '1.4.0';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -126,6 +126,35 @@ input[type=text],input[type=number]{box-sizing:border-box;width:100%;font:inheri
 .foot{display:flex;justify-content:space-between;gap:8px;margin-top:14px;font-size:12px;color:var(--secondary-text-color)}.foot a{color:inherit}
 `;
 
+// ---------- Pop-up ----------
+const UC_DLG_CSS = `
+  :host { all:initial; }
+  .bd { position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; font:14px/1.3 Roboto, system-ui, sans-serif; color:var(--primary-text-color, #212121); --acc:#5B9BD5; }
+  .pn { width:min(520px, calc(100vw - 24px)); max-height:min(86vh, 720px); display:flex; flex-direction:column; background:var(--card-background-color, #fff); border-radius:20px; box-shadow:0 12px 40px rgba(0,0,0,.5); overflow:hidden; }
+  @media (max-width:600px) { .bd { align-items:flex-end; } .pn { width:100vw; max-height:88vh; border-radius:20px 20px 0 0; } }
+  .hd { display:flex; align-items:center; gap:10px; padding:14px 8px 10px 18px; }
+  .hd .tt { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .hd b { font-size:17px; font-weight:600; }
+  .hd span { font-size:12px; color:var(--secondary-text-color, #727272); }
+  .x { width:44px; height:44px; border:0; background:none; color:inherit; border-radius:22px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .ls { overflow-y:auto; overscroll-behavior:contain; padding:0 12px 8px; display:flex; flex-direction:column; gap:6px; min-height:60px; }
+  .r { display:flex; align-items:center; gap:10px; min-height:60px; padding:6px 8px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); box-sizing:border-box; }
+  .r.upd { background:linear-gradient(165deg, color-mix(in srgb, var(--acc) 22%, transparent), color-mix(in srgb, var(--acc) 5%, transparent)), var(--secondary-background-color, #EDEDED); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 75%, transparent); }
+  .rm { flex:1; min-width:0; display:flex; align-items:center; gap:10px; background:none; border:0; padding:0; font:inherit; color:inherit; text-align:left; cursor:pointer; }
+  .ico { width:36px; height:36px; flex:none; object-fit:contain; display:flex; align-items:center; justify-content:center; }
+  .ln { color:var(--acc); }
+  .rt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+  .rn { font-size:14px; font-weight:600; line-height:1.2; overflow-wrap:anywhere; }
+  .rv { font-size:12px; color:var(--secondary-text-color, #727272); font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .b { display:flex; align-items:center; justify-content:center; gap:6px; height:36px; padding:0 14px; border:1px solid var(--divider-color, #ddd); border-radius:18px; font:inherit; font-size:13px; font-weight:500; background:transparent; color:var(--primary-text-color, #212121); cursor:pointer; flex:none; }
+  .b.main { border-color:transparent; box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 75%, transparent); background:linear-gradient(165deg, color-mix(in srgb, var(--acc) 22%, transparent), color-mix(in srgb, var(--acc) 5%, transparent)); }
+  .b:disabled { opacity:.5; cursor:default; }
+  .fold { display:flex; align-items:center; gap:8px; width:100%; min-height:40px; padding:0 8px; border:0; background:none; font:inherit; font-size:13px; font-weight:600; color:var(--primary-text-color, #212121); cursor:pointer; text-align:left; }
+  .fold span { flex:1; }
+  .leer { opacity:.6; padding:14px 0; text-align:center; }
+  .ft { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; padding:10px 12px 14px; border-top:1px solid var(--divider-color, #ddd); }
+`;
+
 // ---------- Karte ----------
 const UC_CSS = `
   :host { display:block; }
@@ -145,6 +174,9 @@ const UC_CSS = `
   .grid { display:grid; grid-template-columns:repeat(var(--cols,2), minmax(0,1fr)); gap:8px; margin:0 0 8px; }
   .t { display:flex; align-items:center; gap:10px; min-height:56px; padding:6px 8px 6px 8px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); min-width:0; box-sizing:border-box; position:relative; overflow:hidden; }
   .t.na { opacity:.6; }
+  /* Zähler wie bei Handy-Benachrichtigungen */
+  .nbadge { position:absolute; top:6px; right:8px; min-width:20px; height:20px; padding:0 6px; box-sizing:border-box; border-radius:10px; background:#FF5B5B; color:#000; font-size:11px; font-weight:700; line-height:20px; text-align:center; font-variant-numeric:tabular-nums; box-shadow:0 0 0 2px var(--secondary-background-color, #EDEDED); }
+  .t.hasb .tt { padding-right:18px; }
   .tt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
   .tn { font-size:14px; font-weight:600; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
   /* Bereiche (Apps, Integrationen): eigene getönte Fläche mit Kopfzeile zum Auf- und Zuklappen */
@@ -230,7 +262,7 @@ class UpdateCard extends HTMLElement {
     });
     this._ro.observe(this);
   }
-  disconnectedCallback() { if (this._ro) { this._ro.disconnect(); this._ro = null; } }
+  disconnectedCallback() { if (this._ro) { this._ro.disconnect(); this._ro = null; } this._dlgClose(); }
 
   _build() {
     this.shadowRoot.innerHTML = `<style>${UC_CSS}</style><ha-card><div class="uc"></div></ha-card>`;
@@ -241,7 +273,8 @@ class UpdateCard extends HTMLElement {
       const s = e.target.closest('[data-sec]');
       if (s) { this._toggle(s.dataset.sec); return; }
       const t = e.target.closest('[data-e]');
-      if (t && !t.dataset.e.startsWith('app:')) this._openEntry(t.dataset.e);
+      if (t && t.dataset.e === UC_OTHERS) this._dlgOpen();
+      else if (t && !t.dataset.e.startsWith('app:')) this._openEntry(t.dataset.e);
     });
   }
 
@@ -266,13 +299,83 @@ class UpdateCard extends HTMLElement {
       window.history.pushState(null, '', url);
       window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
     };
-    if (tpl && id === UC_OTHERS) { go(`/${tpl.split('/')[1] || ''}`); return; }   // Sammeleintrag: Übersicht des Marketplace
+    if (id === UC_OTHERS) { if (tpl) go(`/${tpl.split('/')[1] || ''}`); return; }   // Sammeleintrag: Übersicht des Marketplace (aus dem Pop-up)
     if (tpl) {
       const r = ucRepo(this._hass?.states?.[id]?.attributes?.release_url);
       const mid = /\{id\}/.test(tpl) ? await this._mid(id) : '';
       if (!/\{id\}/.test(tpl) || mid) { go(tpl.replace(/\{(entity|repo|owner|name|id)\}/g, (m, k) => (k === 'entity' ? id : k === 'id' ? mid : r[k] || ''))); return; }
     }
     if (id !== UC_OTHERS) this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: id }, bubbles: true, composed: true }));
+  }
+
+  // ---------- Pop-up „Weitere Erweiterungen“ ----------
+  // Eigenes Element am Seitenende, damit es nicht von der Karte oder dem Dashboard abgeschnitten wird
+  _dlgOpen() {
+    if (this._dlg) return;
+    const el = document.createElement('div');
+    el.attachShadow({ mode: 'open' }).innerHTML = `<style>${UC_DLG_CSS}</style><div class="bd"></div>`;
+    document.body.appendChild(el);
+    this._dlg = el; this._dlgBd = el.shadowRoot.querySelector('.bd');
+    this._dlgBd.addEventListener('click', (e) => this._dlgClick(e));
+    this._kd = (e) => { if (e.key === 'Escape') this._dlgClose(); };
+    document.addEventListener('keydown', this._kd);
+    this._dlgRender();
+  }
+
+  _dlgClose() {
+    if (!this._dlg) return;
+    document.removeEventListener('keydown', this._kd);
+    this._dlg.remove(); this._dlg = null; this._dlgBd = null;
+  }
+
+  _dlgClick(e) {
+    const q = (sel) => e.target.closest(sel);
+    if (e.target === this._dlgBd || q('[data-dx]')) { this._dlgClose(); return; }
+    if (q('[data-dcur]')) { this._fold = { ...this._fold, cur: this._fold.cur !== true }; ucStore(this._foldKey(), this._fold); this._dlgRender(); return; }
+    if (q('[data-dmp]')) { const id = q('[data-dmp]').dataset.dmp; this._dlgClose(); this._openEntry(id); return; }
+    if (q('[data-dall-mp]')) { this._dlgClose(); this._openEntry(UC_OTHERS, true); return; }
+    const one = q('[data-dup]'), all = q('[data-dall]');
+    if (one && !one.disabled) this._dlgInstall([one.dataset.dup]);
+    else if (all && !all.disabled) this._dlgInstall(this._others()?.updIds || []);
+  }
+
+  _others() { return this._items().find((i) => i.group); }
+
+  // Installieren aus dem Pop-up: einzeln oder alle nacheinander
+  async _dlgInstall(ids) {
+    if (this._dbusy || this._run.busy || !ids.length) return;
+    this._dbusy = true; this._dmsg = '';
+    let ok = 0, err = 0;
+    for (const id of ids) {
+      this._dcur = id; this._dlgRender();
+      try { await this._hass.callService('update', 'install', { entity_id: id }); ok++; } catch (e) { err++; }
+    }
+    this._dcur = ''; this._dbusy = false;
+    this._dmsg = err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert`;
+    this._dlgRender(); this._render();
+  }
+
+  _dlgRow(it, upd) {
+    const busyRow = it.busy || this._dcur === it.entity;
+    const locked = this._dbusy || this._run.busy;
+    const sub = busyRow ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : upd ? `${ucEsc(it.inst)} → ${ucEsc(it.latest)}` : ucEsc(it.inst);
+    return `<div class="r${upd ? ' upd' : ''}"><button class="rm" data-dmp="${ucEsc(it.entity)}">${this._sym(it, 'ico')}<span class="rt"><span class="rn">${ucEsc(it.name)}</span><span class="rv">${sub}</span></span></button>
+      ${upd ? `<button class="b main" data-dup="${ucEsc(it.entity)}" ${locked ? 'disabled' : ''}><span>${busyRow ? 'Läuft …' : 'Aktualisieren'}</span></button>` : ''}</div>`;
+  }
+
+  _dlgRender() {
+    if (!this._dlgBd) return;
+    const g = this._others();
+    if (!g) { this._dlgClose(); return; }
+    const upd = g.list.filter((i) => i.kind === 'upd'), cur = g.list.filter((i) => i.kind !== 'upd');
+    const open = this._fold.cur === true, locked = this._dbusy || this._run.busy;
+    ucPatchSafe(this._dlgBd, `<div class="pn" role="dialog" aria-label="Weitere Erweiterungen">
+      <div class="hd"><div class="tt"><b>Weitere Erweiterungen</b><span>${upd.length ? `${upd.length} ${upd.length === 1 ? 'Update' : 'Updates'} verfügbar` : 'Alles aktuell'}${this._dmsg ? ` · ${ucEsc(this._dmsg)}` : ''}</span></div>
+        <button class="x" data-dx aria-label="Schließen"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+      <div class="ls">${upd.length ? upd.map((i) => this._dlgRow(i, true)).join('') : '<div class="leer">Keine Updates verfügbar.</div>'}
+        ${cur.length ? `<button class="fold" data-dcur aria-expanded="${open}"><span>Aktuell (${cur.length})</span>${ucChev(open)}</button>${open ? cur.map((i) => this._dlgRow(i, false)).join('') : ''}` : ''}</div>
+      <div class="ft">${upd.length > 1 ? `<button class="b main" data-dall ${locked ? 'disabled' : ''}><span>Alle aktualisieren (${upd.length})</span></button>` : ''}<button class="b" data-dall-mp><span>Marketplace öffnen</span></button></div></div>`);
+    this._dlgBd.style.setProperty('--acc', ucColor(this._config.accent_color));
   }
 
   _cols() {
@@ -308,7 +411,7 @@ class UpdateCard extends HTMLElement {
       const rest = ucAuto(h.states, '').filter((id) => !own.has(id)).map((entity) => mk({ entity }));
       if (rest.length) {
         const upd = rest.filter((i) => i.kind === 'upd');
-        out.push({ entity: UC_OTHERS, group: true, icon: null, kind: upd.length ? 'upd' : 'ok', busy: rest.some((i) => i.busy), pct: null, name: 'Weitere Erweiterungen', key: 'weitere', count: rest.length, updates: upd.length, ids: rest.map((i) => i.entity), updIds: upd.map((i) => i.entity), sec: 'mp' });
+        out.push({ entity: UC_OTHERS, group: true, icon: null, kind: upd.length ? 'upd' : 'ok', busy: rest.some((i) => i.busy), pct: null, name: 'Weitere Erweiterungen', key: 'weitere', count: rest.length, updates: upd.length, ids: rest.map((i) => i.entity), updIds: upd.map((i) => i.entity), list: rest, sec: 'mp' });
       }
     }
     const ap = this._apps();
@@ -352,8 +455,9 @@ class UpdateCard extends HTMLElement {
       : it.kind === 'upd' ? `${ucEsc(it.inst)} → ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
     const sub = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : ver;
     const mk = `<span class="kb${si ? '' : ' nb'}">${si ? this._sym(it, 'ico') : ''}${this._badge(it.kind, it.busy)}</span>`;
-    return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}">
-      ${mk}<div class="tt"><div class="tn">${ucEsc(it.name)}</div><div class="tv ell">${sub}</div></div>
+    const nb = it.group && it.updates ? `<span class="nbadge" aria-label="${it.updates} Updates">${it.updates}</span>` : '';
+    return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}${nb ? ' hasb' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}">
+      ${mk}<div class="tt"><div class="tn">${ucEsc(it.name)}</div><div class="tv ell">${sub}</div></div>${nb}
       <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
   }
 
@@ -397,6 +501,7 @@ class UpdateCard extends HTMLElement {
       <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>
       <div class="bt">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
     this._box.style.setProperty('--acc', ucColor(c.accent_color));
+    if (this._dlg) this._dlgRender();
   }
 
   _set(p) { Object.assign(this._run, p); this._render(); }
@@ -606,11 +711,12 @@ class UpdateCardEditor extends HTMLElement {
     return `<div class="card pad"><em>GitHub-Benutzer für die automatische Liste</em><input type="text" data-cfg-text="owner" value="${ucEsc(this._config.owner || '')}" placeholder="z. B. dein GitHub-Name">
       <p>Die Karte zeigt automatisch alle Marketplace-Updates dieses Benutzers; leer = alle mit GitHub-Link.</p>
       ${this._switch('data-cfg-bool="auto"', c.auto, 'Automatische Liste verwenden')}
-      ${this._switch('data-cfg-bool="others"', c.others, 'Übrige Erweiterungen als ein Eintrag')}
-      ${this._switch('data-cfg-bool="update_others"', c.update_others, 'Übrige beim Aktualisieren mitnehmen')}
+      ${this._switch('data-cfg-bool="others"', c.others, 'Sammelkarte „Weitere Erweiterungen“ anzeigen')}
+      <p>Fasst alle Erweiterungen anderer GitHub-Benutzer zu einer Kachel mit Zähler zusammen; Tippen öffnet eine Übersicht zum Aktualisieren. Nur mit eingetragenem GitHub-Benutzer.</p>
+      ${c.others ? this._switch('data-cfg-bool="update_others"', c.update_others, 'Sammelkarte beim Aktualisieren der Karte mitnehmen') : ''}
       ${this._switch('data-cfg-bool="refresh_repos"', c.refresh_repos, 'Beim Prüfen Repositories im Marketplace neu laden')}
       <em>Marketplace-Adresse eines Eintrags (optional)</em><input type="text" data-cfg-text="marketplace_url" value="${ucEsc(this._config.marketplace_url || '')}" placeholder="/marketplace/repository/{id}">
-      <p>Beim Tippen auf eine Kachel wird diese Adresse geöffnet. Platzhalter: {id} (Marketplace-Nummer), {repo}, {owner}, {name}, {entity}. Ohne bekannte Nummer öffnet sich die Detailansicht der Entität.</p></div>
+      <p>Beim Tippen auf eine Kachel (außer der Sammelkarte) wird diese Adresse geöffnet. Platzhalter: {id} (Marketplace-Nummer), {repo}, {owner}, {name}, {entity}. Ohne bekannte Nummer öffnet sich die Detailansicht der Entität.</p></div>
       <div class="card pad"><em>Eigene Apps (optional): Sensor mit dem Status</em><input type="text" data-cfg-text="apps_sensor" value="${ucEsc(this._config.apps_sensor || '')}" placeholder="z. B. sensor.apps_update">
       <em>Log öffnen über (optional)</em><input type="text" data-cfg-text="log_path" value="${ucEsc(this._config.log_path || '')}" placeholder="z. B. #apps-update-log">
       <p>Mit Sensor zeigt die Karte deine Apps mit an und aktualisiert sie über den Server-Befehl apps_update_starten mit.</p></div>
