@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.5.4';
+const UC_VERSION = '1.5.5';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -143,7 +143,7 @@ const UC_DLG_CSS = `
   .r { display:flex; align-items:center; gap:10px; min-height:60px; padding:6px 8px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); box-sizing:border-box; }
   .r.upd { background:linear-gradient(165deg, color-mix(in srgb, var(--acc) 22%, transparent), color-mix(in srgb, var(--acc) 5%, transparent)), var(--secondary-background-color, #EDEDED); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 75%, transparent); }
   .rm { flex:1; min-width:0; display:flex; align-items:center; gap:10px; background:none; border:0; padding:0; font:inherit; color:inherit; text-align:left; cursor:pointer; }
-  .ico { width:36px; height:36px; flex:none; object-fit:contain; display:flex; align-items:center; justify-content:center; }
+  .ico { width:48px; height:48px; flex:none; object-fit:contain; display:flex; align-items:center; justify-content:center; }
   .ln { color:var(--acc); }
   .rt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
   .rn { font-size:14px; font-weight:600; line-height:1.2; overflow-wrap:anywhere; }
@@ -166,8 +166,9 @@ const UC_CSS = `
   .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .kopf { display:flex; align-items:center; gap:12px; min-height:48px; margin-bottom:8px; padding:4px 6px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); }
   .kopf > svg { flex:none; margin-right:6px; color:var(--secondary-text-color); }
-  .kb { position:relative; flex:none; width:36px; height:36px; display:flex; align-items:center; justify-content:center; }
-  .kb img, .kb .ln { width:36px; height:36px; object-fit:contain; display:flex; align-items:center; justify-content:center; }
+  .kb { position:relative; flex:none; width:44px; height:44px; display:flex; align-items:center; justify-content:center; }
+  .kopf .kb, .kopf .kb img, .kopf .kb .ln { width:40px; height:40px; }
+  .kb img, .kb .ln { width:44px; height:44px; object-fit:contain; display:flex; align-items:center; justify-content:center; }
   .kb img { transform:translateY(-2px); }
   .kt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
   .kn { font-size:14px; font-weight:600; }
