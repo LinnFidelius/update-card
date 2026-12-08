@@ -20,7 +20,7 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 - Eigene Bereiche **Apps** und **Integrationen**, jeweils auf- und zuklappbar; ein Tipp auf die Hauptkachel oben klappt alle Bereiche zugleich ein oder aus (die einzelnen Zustände bleiben erhalten); der Zustand wird je Gerät gemerkt
 - Alle übrigen Marketplace-Erweiterungen (nicht vom eigenen GitHub-Benutzer) erscheinen als ein Sammeleintrag „Weitere Erweiterungen“; sie werden nur mit aktualisiert, wenn du es einschaltest
 - Tippen auf eine Kachel öffnet den Marketplace-Eintrag (Adresse über `marketplace_url`)
-- Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei allen Karten nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
+- Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei den eigenen Karten (ohne „Weitere Erweiterungen“) nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
 - Neustart-Knöpfe fragen vor dem Auslösen einmal nach (zweites Tippen innerhalb von 5 Sekunden)
 - Nach installierten Marketplace-Updates zeigt die Karte den Hinweis „Neustart von Home Assistant ausstehend“, auch bei zugeklappten Bereichen. Er verschwindet nach dem Neustart über die Karte bzw. sobald der Sensor `sensor.uptime` (Integration „Uptime“) einen späteren Start meldet
 - Die Knöpfe stehen in einer Zeile; auf schmalen Karten zeigen sie nur das Symbol (beim ersten Tippen auf einen Neustart-Knopf zusätzlich dessen Bezeichnung). Sind alle Bereiche zugeklappt, bleiben nur die Hauptkachel und die Knöpfe sichtbar
@@ -91,7 +91,7 @@ Je Eintrag in `entities`: `entity` (Pflicht), `marketplace_id` (Nummer am Ende d
 
 ## Hinweise zur Funktion
 
-- „Neu prüfen“ lädt jedes Repository im Marketplace neu (dasselbe wie „Informationen aktualisieren“ im Marketplace) und liest danach die Update-Entitäten und den Apps-Sensor ein. Eine neue Version erscheint dadurch sofort, ohne dass du jedes Repo einzeln öffnest. Ohne diese Option (`refresh_repos: false`) fragt die Karte nur die Entitäten ab; wie oft der Marketplace selbst nachsieht, bestimmt dann Home Assistant.
+- „Neu prüfen“ lädt jedes eigene Repository im Marketplace neu (dasselbe wie „Informationen aktualisieren“ im Marketplace) und liest danach die Update-Entitäten und den Apps-Sensor ein. Eine neue Version erscheint dadurch sofort, ohne dass du jedes Repo einzeln öffnest. Ohne diese Option (`refresh_repos: false`) fragt die Karte nur die Entitäten ab; wie oft der Marketplace selbst nachsieht, bestimmt dann Home Assistant.
 
 - Die Karte ruft die Dienste `homeassistant.update_entity`, `update.install`, `homeassistant.restart` und mit Apps-Sensor den `shell_command` auf. Installiert werden nur Entitäten mit Zustand „Update verfügbar“.
 - Bei Integrationen (z. B. Shutter Plan) wird die neue Version erst nach einem Neustart von Home Assistant wirksam, dafür gibt es „Aktualisieren + Neustart“. Bei Dashboard-Karten genügt das Neuladen der App bzw. des Browsers.

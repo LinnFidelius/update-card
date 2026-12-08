@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.5.6';
+const UC_VERSION = '1.5.7';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -572,7 +572,8 @@ class UpdateCard extends HTMLElement {
   }
 
   async _check() {
-    const ids = this._items().filter((i) => !i.app).flatMap((i) => (i.group ? i.ids : [i.entity]));
+    // Nur die eigenen Einträge prüfen, nicht die Sammelkarte „Weitere Erweiterungen“ (das dauert sonst lange)
+    const ids = this._items().filter((i) => !i.app && !i.group).map((i) => i.entity);
     const total = ids.length + (this._config.apps_sensor ? 1 : 0);
     this._set({ msg: 'Prüfe auf neue Versionen …', total, done: 0 });
     let n = 0;
