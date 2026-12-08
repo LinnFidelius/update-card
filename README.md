@@ -22,6 +22,7 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 - Tippen auf eine Kachel öffnet den Marketplace-Eintrag (Adresse über `marketplace_url`)
 - Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei allen Karten nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
 - Neustart-Knöpfe fragen vor dem Auslösen einmal nach (zweites Tippen innerhalb von 5 Sekunden)
+- Die Knöpfe stehen in einer Zeile; auf schmalen Karten zeigen sie nur das Symbol (bei der Rückfrage zusätzlich den Text). Sind alle Bereiche zugeklappt, bleiben nur die Hauptkachel und die Knöpfe sichtbar
 - Optional Apps: Mit einem Status-Sensor (siehe unten) erscheinen auch eigene Apps als Kacheln, und „Aktualisieren“ startet deren Update über einen Server-Befehl und zeigt den Fortschritt mit
 - Statuszeile mit Fortschrittsbalken während des Prüfens und Installierens; ein fehlgeschlagenes Update stoppt die übrigen nicht
 - Symbole aus den [Smart-Home-Icons](https://github.com/LinnFidelius/smart-home-icons) (ab 1.6.0), passend zum Namen automatisch gewählt, Stil wählbar (3D, 2D, Icon, Linie) oder abschaltbar; ohne die Smart-Home-Icons erscheint ein einfaches Symbol aus Home Assistant

@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.5.0';
+const UC_VERSION = '1.5.1';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -34,8 +34,8 @@ const UC_DEFAULTS = {
 const UC_BUTTONS = [
   ['check', 'Neu prüfen', 'mdi:refresh'],
   ['update', 'Aktualisieren', 'mdi:update'],
-  ['update_restart', 'Aktualisieren + Neustart', 'mdi:restart-alert'],
-  ['restart', 'Home Assistant neu starten', 'mdi:restart'],
+  ['update_restart', 'Update + Neustart', 'mdi:restart-alert'],
+  ['restart', 'HA neu starten', 'mdi:restart'],
 ];
 
 // Symbol aus dem Namen der Karte raten (Smart-Home-Icons)
@@ -199,13 +199,17 @@ const UC_CSS = `
   .st { display:flex; justify-content:space-between; gap:8px; min-height:16px; font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
   .bar { height:6px; border-radius:3px; background:var(--divider-color); margin:4px 0 10px; overflow:hidden; }
   .bar i { display:block; height:100%; width:0; background:color-mix(in srgb, var(--acc) 80%, transparent); transition:width .6s; }
-  .bt { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
-  .b { display:flex; align-items:center; justify-content:center; gap:6px; height:36px; padding:0 14px; border:1px solid var(--divider-color); border-radius:18px; font:inherit; font-size:13px; font-weight:500; background:transparent; color:var(--primary-text-color); cursor:pointer; }
+  .bt { display:flex; flex-wrap:nowrap; gap:6px; }
+  .b { flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:center; gap:6px; height:36px; padding:0 8px; border:1px solid var(--divider-color); border-radius:18px; font:inherit; font-size:13px; font-weight:500; background:transparent; color:var(--primary-text-color); cursor:pointer; }
   /* Hervorhebung wie bei Shutter Plan: zarter Verlauf mit feinem Rahmen in der gewählten Farbe */
   .t.upd, .b.main, .b.ask { --hl:var(--acc); background:linear-gradient(165deg, color-mix(in srgb, var(--hl) 22%, transparent), color-mix(in srgb, var(--hl) 5%, transparent)), var(--secondary-background-color, #EDEDED); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--hl) 75%, transparent); }
   .b.main, .b.ask { border-color:transparent; background-color:transparent; }
   .b.ask { --hl:#FFC20D; }
   .b:disabled { opacity:.5; cursor:default; }
+  .b .bl { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .b.ask { flex:2.2 1 0; }
+  /* schmale Karte: nur Symbole, bei der Rückfrage zusätzlich der Text */
+  .bt.nar .b:not(.ask) .bl { display:none; }
   .b ha-icon { --mdc-icon-size:18px; flex:none; }
   .leer { opacity:.6; padding:12px 0; text-align:center; grid-column:1 / -1; }
 `;
@@ -497,7 +501,7 @@ class UpdateCard extends HTMLElement {
   _btn(k, label, icon) {
     const asking = this._ask === k;
     const cls = asking ? 'b ask' : k === 'update' ? 'b main' : 'b';
-    return `<button class="${cls}" data-b="${k}" ${this._run.busy ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon><span>${asking ? 'Sicher? Nochmal tippen' : label}</span></button>`;
+    return `<button class="${cls}" data-b="${k}" title="${ucEsc(label)}" aria-label="${ucEsc(label)}" ${this._run.busy ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon><span class="bl">${asking ? 'Nochmal tippen' : label}</span></button>`;
   }
 
   _render() {
@@ -520,10 +524,10 @@ class UpdateCard extends HTMLElement {
     const head = `<span class="kb${c.show_icons ? '' : ' nb'}">${c.show_icons ? this._sym({ icon: c.header_icon || 'shi:smart-home', name: '' }, 'ico') : ''}${this._badge(kind === 'busy' ? 'ok' : kind, kind === 'busy')}</span>`;
     ucPatchSafe(this._box, `
       <div class="kopf tap" data-kopf role="button" aria-expanded="${anyOpen}">${head}<div class="kt"><div class="kn ell">${ucEsc(sum)}</div><div class="ks ell">${ucEsc([c.name, sec].filter(Boolean).join(' · '))}</div></div>${items.length ? ucChev(anyOpen) : ''}</div>
-      ${items.length ? [['apps', 'Apps'], ['mp', 'Integrationen']].map(([k, t]) => this._section(k, t, items.filter((i) => i.sec === k))).join('') : '<div class="leer">Keine Update-Entitäten gefunden.</div>'}
-      <div class="st"><span class="ell">${r.busy ? ucEsc(r.msg) : ''}</span><span>${r.busy && r.total ? `${r.done} / ${r.total}` : ''}</span></div>
-      <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>
-      <div class="bt">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
+      ${!items.length ? '<div class="leer">Keine Update-Entitäten gefunden.</div>' : this._fold.all ? '' : [['apps', 'Apps'], ['mp', 'Integrationen']].map(([k, t]) => this._section(k, t, items.filter((i) => i.sec === k))).join('')}
+      ${this._fold.all && !r.busy ? '' : `<div class="st"><span class="ell">${r.busy ? ucEsc(r.msg) : ''}</span><span>${r.busy && r.total ? `${r.done} / ${r.total}` : ''}</span></div>
+      <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>`}
+      <div class="bt${(this._w || this.clientWidth || 400) < 560 ? ' nar' : ''}">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
     this._box.style.setProperty('--acc', ucColor(c.accent_color));
     if (this._dlg) this._dlgRender();
   }
