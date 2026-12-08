@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.5.5';
+const UC_VERSION = '1.5.6';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -505,7 +505,7 @@ class UpdateCard extends HTMLElement {
   _btn(k, label, icon) {
     const asking = this._ask === k;
     const cls = asking ? 'b ask' : k === 'update' ? 'b main' : 'b';
-    return `<button class="${cls}" data-b="${k}" title="${ucEsc(label)}" aria-label="${ucEsc(label)}" ${this._run.busy ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon><span class="bl">${asking ? 'Nochmal tippen' : label}</span></button>`;
+    return `<button class="${cls}" data-b="${k}" title="${ucEsc(label)}" aria-label="${ucEsc(label)}" ${this._run.busy ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon><span class="bl">${ucEsc(label)}</span></button>`;
   }
 
   _render() {
