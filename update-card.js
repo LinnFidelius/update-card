@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.5.3';
+const UC_VERSION = '1.5.4';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -165,13 +165,14 @@ const UC_CSS = `
   .tap { cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
   .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .kopf { display:flex; align-items:center; gap:12px; min-height:48px; margin-bottom:8px; padding:4px 6px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); }
-  .kopf svg { flex:none; margin-right:6px; color:var(--secondary-text-color); }
+  .kopf > svg { flex:none; margin-right:6px; color:var(--secondary-text-color); }
   .kb { position:relative; flex:none; width:36px; height:36px; display:flex; align-items:center; justify-content:center; }
   .kb img, .kb .ln { width:36px; height:36px; object-fit:contain; display:flex; align-items:center; justify-content:center; }
+  .kb img { transform:translateY(-2px); }
   .kt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
   .kn { font-size:14px; font-weight:600; }
   .ks { font-size:12px; color:var(--secondary-text-color); }
-  .bg { position:absolute; right:-3px; bottom:-3px; width:18px; height:18px; border-radius:50%; background:var(--s); display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px var(--secondary-background-color, #EDEDED); }
+  .bg { position:absolute; right:-2px; bottom:-2px; width:18px; height:18px; border-radius:50%; background:var(--s); display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px var(--secondary-background-color, #EDEDED); }
   .nb .bg { position:static; box-shadow:none; }
   .bg svg { width:12px; height:12px; fill:#000; }
   .grid { display:grid; grid-template-columns:repeat(var(--cols,2), minmax(0,1fr)); gap:8px; margin:0 0 8px; }
