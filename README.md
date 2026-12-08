@@ -16,13 +16,16 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 ## Funktionen
 
 - Eine Kachel je Karte: Symbol, Name und installierte Version (bei Update „alt → neu“); eine Plakette am Symbol zeigt den Zustand (grünes Häkchen aktuell, gelber Pfeil Update verfügbar, blaue Pfeile wird installiert); die Kopfzeile fasst den Stand zusammen
-- Ohne Einträge zeigt die Karte automatisch die Update-Entitäten eines GitHub-Benutzers (`owner`), ohne Angabe alle mit GitHub-Link; auf Wunsch wählst du Karten, Reihenfolge, Namen und Symbole selbst
+- Die Karte zeigt automatisch die Update-Entitäten eines GitHub-Benutzers (`owner`), ohne Angabe alle mit GitHub-Link; zusätzlich ergänzte Karten kommen dazu (die automatische Liste bleibt erhalten), Reihenfolge, Namen und Symbole stellst du selbst ein
+- Eigene Bereiche **Apps** und **Integrationen**, jeweils auf- und zuklappbar; der Zustand wird je Gerät gemerkt
+- Alle übrigen Marketplace-Erweiterungen (nicht vom eigenen GitHub-Benutzer) erscheinen als ein Sammeleintrag „Weitere Erweiterungen“; sie werden nur mit aktualisiert, wenn du es einschaltest
+- Tippen auf eine Kachel öffnet den Marketplace-Eintrag (Adresse über `marketplace_url`)
 - Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei allen Karten nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
 - Neustart-Knöpfe fragen vor dem Auslösen einmal nach (zweites Tippen innerhalb von 5 Sekunden)
 - Optional Apps: Mit einem Status-Sensor (siehe unten) erscheinen auch eigene Apps als Kacheln, und „Aktualisieren“ startet deren Update über einen Server-Befehl und zeigt den Fortschritt mit
 - Statuszeile mit Fortschrittsbalken während des Prüfens und Installierens; ein fehlgeschlagenes Update stoppt die übrigen nicht
 - Symbole aus den [Smart-Home-Icons](https://github.com/LinnFidelius/smart-home-icons) (ab 1.6.0), passend zum Namen automatisch gewählt, Stil wählbar (3D, 2D, Icon, Linie) oder abschaltbar; ohne die Smart-Home-Icons erscheint ein einfaches Symbol aus Home Assistant
-- Kachelzahl je Zeile einstellbar, auf schmalen Bildschirmen automatisch weniger; Namen werden umbrochen statt abgeschnitten
+- Kachelzahl je Zeile einstellbar (1 bis 6), auf schmalen Bildschirmen automatisch weniger; Namen werden umbrochen statt abgeschnitten
 - Heller und dunkler Modus, ruhige Darstellung ohne springende Elemente
 - Grafischer Editor mit Reitern (Karten, Anzeige), Farbauswahl aus der Palette und Entitätssuche von Home Assistant
 
@@ -49,7 +52,7 @@ Karte hinzufügen und im Editor unter „Karten“ den GitHub-Benutzer eintragen
 type: custom:update-card
 name: Karten-Updates
 owner: dein-github-name              # nur Updates von diesem GitHub-Benutzer
-columns: 2
+columns: 3
 buttons: [check, update, update_restart, restart]
 entities:
   - update.meine_karte                 # Kurzschreibweise
@@ -64,8 +67,13 @@ entities:
 |---|---|---|
 | `name` | – | Titel, steht in der Kopfzeile vor dem Status |
 | `owner` | – | GitHub-Benutzer für die automatische Liste; leer = alle Update-Entitäten mit GitHub-Link |
-| `entities` | – | Liste von Update-Entitäten (Text oder `entity`, `name`, `icon`); leer = automatische Liste nach `owner` |
-| `columns` | `2` | Kacheln je Zeile (1 bis 4). Auf schmalen Bildschirmen automatisch weniger |
+| `auto` | `true` | Automatische Liste nach `owner` verwenden; bei `false` erscheinen nur die Einträge aus `entities` |
+| `entities` | – | Zusätzliche Update-Entitäten (Text oder `entity`, `name`, `icon`); sie stehen vor der automatischen Liste und bestimmen deren Reihenfolge, Namen und Symbole |
+| `others` | `true` | Mit `owner`: alle übrigen Marketplace-Erweiterungen als ein Sammeleintrag „Weitere Erweiterungen“ |
+| `update_others` | `false` | Übrige Erweiterungen beim Aktualisieren mitnehmen |
+| `refresh_repos` | `true` | „Neu prüfen“ lädt zuerst jedes Repository im Marketplace neu (wie „Informationen aktualisieren“), danach die Update-Entität; sonst nur die Entitäten |
+| `marketplace_url` | `/marketplace/repository/{id}` | Adresse, die beim Tippen auf eine Kachel geöffnet wird; Platzhalter `{id}` (Marketplace-Nummer), `{repo}`, `{owner}`, `{name}`, `{entity}`. Ohne bekannte Nummer öffnet sich die Detailansicht der Entität |
+| `columns` | `3` | Kacheln je Zeile (1 bis 6). Auf schmalen Bildschirmen automatisch weniger |
 | `show_icons` | `true` | Symbole anzeigen |
 | `icon_style` | `3d-frei` | Symbolstil: `3d-frei`, `3d` (mit Sockel), `2d-frei`, `2d` (mit Sockel), `icon-frei`, `linie` |
 | `accent_color` | `#5B9BD5` | Hervorhebungsfarbe (Aktualisieren-Knopf, Fortschritt); im Editor aus der Palette wählbar, per YAML auch als Hex-Wert |
@@ -75,11 +83,11 @@ entities:
 | `header_icon` | – | Symbol der Kopfzeile, z. B. `shi:server` |
 | `buttons` | alle vier | Angezeigte Knöpfe: `check`, `update`, `update_restart`, `restart` |
 
-Je Eintrag in `entities`: `entity` (Pflicht), `name` (Anzeigename), `icon` (`shi:<name>` oder ein Home-Assistant-Symbol wie `mdi:update`; leer = automatisch nach Name).
+Je Eintrag in `entities`: `entity` (Pflicht), `marketplace_id` (Nummer am Ende der Marketplace-Adresse, sonst automatisch), `name` (Anzeigename), `icon` (`shi:<name>` oder ein Home-Assistant-Symbol wie `mdi:update`; leer = automatisch nach Name).
 
 ## Hinweise zur Funktion
 
-- „Neu prüfen“ liest die Update-Entitäten und den Apps-Sensor neu ein. Wie oft der Marketplace selbst auf neue Versionen eigener (benutzerdefinierter) Repositories schaut, bestimmt Home Assistant: laut Dokumentation alle 48 Stunden mit GitHub-Verbindung. Eine neue Version erscheint deshalb nicht zwingend sofort, nachdem sie veröffentlicht wurde.
+- „Neu prüfen“ lädt jedes Repository im Marketplace neu (dasselbe wie „Informationen aktualisieren“ im Marketplace) und liest danach die Update-Entitäten und den Apps-Sensor ein. Eine neue Version erscheint dadurch sofort, ohne dass du jedes Repo einzeln öffnest. Ohne diese Option (`refresh_repos: false`) fragt die Karte nur die Entitäten ab; wie oft der Marketplace selbst nachsieht, bestimmt dann Home Assistant.
 
 - Die Karte ruft die Dienste `homeassistant.update_entity`, `update.install`, `homeassistant.restart` und mit Apps-Sensor den `shell_command` auf. Installiert werden nur Entitäten mit Zustand „Update verfügbar“.
 - Bei Integrationen (z. B. Shutter Plan) wird die neue Version erst nach einem Neustart von Home Assistant wirksam, dafür gibt es „Aktualisieren + Neustart“. Bei Dashboard-Karten genügt das Neuladen der App bzw. des Browsers.

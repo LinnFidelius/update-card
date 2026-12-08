@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.2.1';
+const UC_VERSION = '1.3.0';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -12,11 +12,16 @@ const UC_DEFAULTS = {
   name: '',
   entities: [],
   owner: '',
+  auto: true,
+  others: true,
+  update_others: false,
+  refresh_repos: true,
+  marketplace_url: '/marketplace/repository/{id}',
   apps_sensor: '',
   apps_command: 'apps_update_starten',
   log_path: '',
   header_icon: '',
-  columns: 2,
+  columns: 3,
   show_icons: true,
   icon_style: '3d-frei',
   accent_color: UC_COL.accent,
@@ -40,7 +45,20 @@ const ucAuto = (states, owner) => {
   const re = new RegExp(`github\\.com/${o ? `${o}/` : ''}`, 'i');
   return Object.keys(states || {}).filter((id) => id.startsWith('update.') && re.test(states[id].attributes?.release_url || '')).sort();
 };
+// GitHub-Besitzer und Name aus dem Release-Link
+const ucRepo = (url) => { const m = /github\.com\/([^/]+)\/([^/#?]+)/i.exec(url || ''); return m ? { owner: m[1], name: m[2], repo: `${m[1]}/${m[2]}` } : { owner: '', name: '', repo: '' }; };
+// Zustand je Gerät merken (Auf-/Zuklappen der Bereiche)
+const ucStore = (key, val) => {
+  try {
+    if (val === undefined) return JSON.parse(localStorage.getItem(key) || 'null');
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch (e) { /* Speicher nicht verfügbar */ }
+  return null;
+};
 const UC_MDI_FALLBACK = 'mdi:update';
+// Marketplace-Nummern der Karten dieser Reihe (GitHub-Repository-ID), nach Repository-Name
+const UC_KNOWN_IDS = { 'energiefluss-card': 1469289766, 'smart-home-icons': 1469273415, 'room-climate-card': 1485606998, 'server-card': 1474122830, 'shutter-plan': 1484675027, 'update-card': 1485750420 };
+const UC_OTHERS = 'others';   // Kennung des Sammeleintrags „Weitere Erweiterungen“
 
 const ucIsObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 function ucMerge(a, b) {
@@ -128,7 +146,16 @@ const UC_CSS = `
   .t { display:flex; align-items:center; gap:10px; min-height:56px; padding:6px 8px 6px 8px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); min-width:0; box-sizing:border-box; position:relative; overflow:hidden; }
   .t.na { opacity:.6; }
   .tt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
-  .tn { font-size:14px; font-weight:600; }
+  .tn { font-size:14px; font-weight:600; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
+  /* Bereiche (Apps, Integrationen): eigene getönte Fläche mit Kopfzeile zum Auf- und Zuklappen */
+  .sec { --sc:#9AC1E4; border-radius:14px; padding:4px 6px 2px; margin:0 0 8px; background:color-mix(in srgb, var(--sc) 16%, transparent); box-shadow:inset 3px 0 0 var(--sc); }
+  .sec.apps { --sc:#C6E0B4; }
+  .sh { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; padding:0 4px 0 8px; border:0; background:none; font:inherit; color:var(--primary-text-color); cursor:pointer; text-align:left; -webkit-tap-highlight-color:transparent; }
+  .sh .shn { flex:1; min-width:0; font-size:13px; font-weight:600; }
+  .sh .shc { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .sh .shc.upd { color:#000; background:#FFC20D; border-radius:9px; padding:1px 8px; font-weight:600; }
+  .sh svg { flex:none; }
+  .sec .grid { margin:2px 0 6px; }
   .tv { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
   .ln { color:var(--acc); }
   .pb { position:absolute; left:0; right:0; bottom:0; height:3px; }
@@ -163,6 +190,16 @@ class UpdateCard extends HTMLElement {
     this._config = null; this._hass = null;
     this._run = { busy: false, msg: '', done: 0, total: 0, cur: '', key: '', pct: null };
     this._ask = ''; this._w = 0; this._pollMs = 3000;
+    this._fold = {};
+  }
+
+  // Auf-/Zuklappzustand der Bereiche, gemerkt je Gerät (eine Ablage je Kartenname)
+  _foldKey() { return `update-card.fold.${this._config?.name || ''}`; }
+  _isOpen(sec) { return this._fold[sec] !== false; }
+  _toggle(sec) {
+    this._fold = { ...this._fold, [sec]: !this._isOpen(sec) };
+    ucStore(this._foldKey(), this._fold);
+    this._render();
   }
 
   static getConfigElement() { return document.createElement('update-card-editor'); }
@@ -172,6 +209,7 @@ class UpdateCard extends HTMLElement {
   setConfig(config) {
     this._config = ucMerge(UC_DEFAULTS, config || {});
     if (!Array.isArray(this._config.buttons)) this._config.buttons = UC_DEFAULTS.buttons;
+    this._fold = ucStore(this._foldKey()) || {};
     this._build();
     this._render();
   }
@@ -200,15 +238,47 @@ class UpdateCard extends HTMLElement {
     this._box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-b]');
       if (b) { this._press(b.dataset.b); return; }
+      const s = e.target.closest('[data-sec]');
+      if (s) { this._toggle(s.dataset.sec); return; }
       const t = e.target.closest('[data-e]');
-      if (t && !t.dataset.e.startsWith('app:')) this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: t.dataset.e }, bubbles: true, composed: true }));
+      if (t && !t.dataset.e.startsWith('app:')) this._openEntry(t.dataset.e);
     });
+  }
+
+  // Marketplace-Nummer eines Eintrags: eigener Wert, bekannte Repos dieser Reihe, sonst die Kennung der Entität in der Registry
+  async _mid(id) {
+    this._mids = this._mids || {};
+    if (this._mids[id]) return this._mids[id];
+    const own = (this._config.entities || []).find((e) => e && typeof e === 'object' && e.entity === id)?.marketplace_id;
+    let v = own || UC_KNOWN_IDS[ucRepo(this._hass?.states?.[id]?.attributes?.release_url).name.toLowerCase()];
+    if (!v) {
+      try { const r = await this._hass.callWS({ type: 'config/entity_registry/get', entity_id: id }); if (/^\d+$/.test(String(r?.unique_id || ''))) v = r.unique_id; } catch (e) { /* ohne Nummer */ }
+    }
+    if (v) this._mids[id] = String(v);
+    return v ? String(v) : '';
+  }
+
+  // Eintrag im Marketplace öffnen (Adresse aus marketplace_url); ohne Adresse oder Nummer die Detailansicht der Entität
+  async _openEntry(id) {
+    const tpl = this._config.marketplace_url;
+    const go = (url) => {
+      if (/^https?:/i.test(url)) { window.open(url, '_blank', 'noopener'); return; }
+      window.history.pushState(null, '', url);
+      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+    };
+    if (tpl && id === UC_OTHERS) { go(`/${tpl.split('/')[1] || ''}`); return; }   // Sammeleintrag: Übersicht des Marketplace
+    if (tpl) {
+      const r = ucRepo(this._hass?.states?.[id]?.attributes?.release_url);
+      const mid = /\{id\}/.test(tpl) ? await this._mid(id) : '';
+      if (!/\{id\}/.test(tpl) || mid) { go(tpl.replace(/\{(entity|repo|owner|name|id)\}/g, (m, k) => (k === 'entity' ? id : k === 'id' ? mid : r[k] || ''))); return; }
+    }
+    if (id !== UC_OTHERS) this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: id }, bubbles: true, composed: true }));
   }
 
   _cols() {
     const n = this._config.columns;
     const w = this._w || this.clientWidth || 400;
-    return Math.max(1, Math.min(n, Math.floor(w / 170)));
+    return Math.max(1, Math.min(n, Math.floor((w - 32) / 125)));
   }
 
   _apps() { return this._config.apps_sensor ? this._hass?.states?.[this._config.apps_sensor] : null; }
@@ -217,23 +287,37 @@ class UpdateCard extends HTMLElement {
   _items() {
     const h = this._hass;
     if (!h) return [];
-    let list = (this._config.entities || []).map((e) => (typeof e === 'string' ? { entity: e } : e)).filter((e) => e && e.entity);
-    if (!list.length) list = ucAuto(h.states, this._config.owner).map((entity) => ({ entity }));
-    const out = list.map((e) => {
+    const c = this._config, owner = String(c.owner || '').trim();
+    const manual = (c.entities || []).map((e) => (typeof e === 'string' ? { entity: e } : e)).filter((e) => e && e.entity);
+    // Eigene Karten: Einträge aus der Konfiguration zuerst (in ihrer Reihenfolge), dazu die automatische Liste (bleibt auch bei manuell ergänzten Karten erhalten)
+    const have = new Set(manual.map((e) => e.entity));
+    const auto = c.auto === false ? [] : ucAuto(h.states, owner);
+    const list = [...manual, ...auto.filter((id) => !have.has(id)).map((entity) => ({ entity }))];
+    const mk = (e) => {
       const s = h.states[e.entity], a = s?.attributes || {};
       const st = s ? s.state : 'unavailable';
       const kind = st === 'on' ? 'upd' : st === 'off' ? 'ok' : 'na';
       const pct = Number.isFinite(Number(a.update_percentage)) && a.update_percentage !== null ? Number(a.update_percentage) : null;
       const busy = !!a.in_progress || this._run.cur === e.entity;
-      return { entity: e.entity, icon: e.icon, kind, busy, pct, name: e.name || a.friendly_name || e.entity, inst: a.installed_version || '', latest: a.latest_version || '' };
-    });
+      return { entity: e.entity, icon: e.icon, kind, busy, pct, name: e.name || a.friendly_name || e.entity, inst: a.installed_version || '', latest: a.latest_version || '', sec: 'mp' };
+    };
+    const out = list.map(mk);
+    // Alle übrigen Marketplace-Erweiterungen (nicht vom eigenen GitHub-Benutzer) als ein Sammeleintrag
+    if (owner && c.others !== false) {
+      const own = new Set(list.map((e) => e.entity));
+      const rest = ucAuto(h.states, '').filter((id) => !own.has(id)).map((entity) => mk({ entity }));
+      if (rest.length) {
+        const upd = rest.filter((i) => i.kind === 'upd');
+        out.push({ entity: UC_OTHERS, group: true, icon: null, kind: upd.length ? 'upd' : 'ok', busy: rest.some((i) => i.busy), pct: null, name: 'Weitere Erweiterungen', key: 'weitere', count: rest.length, updates: upd.length, ids: rest.map((i) => i.entity), updIds: upd.map((i) => i.entity), sec: 'mp' });
+      }
+    }
     const ap = this._apps();
     if (ap && ap.state !== 'unavailable') {
       const running = !!ap.attributes?.running;
       (ap.attributes?.apps || []).forEach((x) => {
         const upd = x.state === 'update';
         out.push({
-          entity: `app:${x.app}`, app: true, icon: null, kind: upd ? 'upd' : 'ok', busy: running && upd, pct: null,
+          entity: `app:${x.app}`, app: true, sec: 'apps', icon: null, kind: upd ? 'upd' : 'ok', busy: running && upd, pct: null,
           name: x.name || ucAppName(x.app), key: x.app, inst: x.running || '', latest: x.available || '',
         });
       });
@@ -264,12 +348,23 @@ class UpdateCard extends HTMLElement {
 
   _tile(it) {
     const si = this._config.show_icons;
-    const ver = it.kind === 'upd' ? `${ucEsc(it.inst)} → ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
+    const ver = it.group ? (it.updates ? `${it.updates} ${it.updates === 1 ? 'Update' : 'Updates'} (von ${it.count})` : `${it.count} aktuell`)
+      : it.kind === 'upd' ? `${ucEsc(it.inst)} → ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
     const sub = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : ver;
     const mk = `<span class="kb${si ? '' : ' nb'}">${si ? this._sym(it, 'ico') : ''}${this._badge(it.kind, it.busy)}</span>`;
     return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}">
-      ${mk}<div class="tt"><div class="tn ell">${ucEsc(it.name)}</div><div class="tv ell">${sub}</div></div>
+      ${mk}<div class="tt"><div class="tn">${ucEsc(it.name)}</div><div class="tv ell">${sub}</div></div>
       <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
+  }
+
+  // Bereich mit Kopfzeile (auf-/zuklappbar, Zustand je Gerät) und Kachelraster; ohne Einträge entfällt er
+  _section(k, title, list) {
+    if (!list.length) return '';
+    const open = this._isOpen(k);
+    const u = list.reduce((s, i) => s + (i.group ? i.updates : i.kind === 'upd' ? 1 : 0), 0);
+    const cnt = u ? `<span class="shc upd">${u} ${u === 1 ? 'Update' : 'Updates'}</span>` : '<span class="shc">aktuell</span>';
+    return `<div class="sec ${k}"><button class="sh" data-sec="${k}" aria-expanded="${open}"><span class="shn">${title}</span>${cnt}${ucChev(open)}</button>
+      ${open ? `<div class="grid" style="--cols:${this._cols()}">${list.map((i) => this._tile(i)).join('')}</div>` : ''}</div>`;
   }
 
   _btn(k, label, icon) {
@@ -281,7 +376,7 @@ class UpdateCard extends HTMLElement {
   _render() {
     if (!this._config || !this._box) return;
     const c = this._config, items = this._items();
-    const n = items.filter((i) => i.kind === 'upd').length;
+    const n = items.reduce((s, i) => s + (i.group ? i.updates : i.kind === 'upd' ? 1 : 0), 0);
     const r = this._run, ap = this._apps();
     const busyAll = r.busy || items.some((i) => i.busy);
     const kind = busyAll ? 'busy' : n ? 'upd' : 'ok';
@@ -297,7 +392,7 @@ class UpdateCard extends HTMLElement {
     const head = `<span class="kb${c.show_icons ? '' : ' nb'}">${c.show_icons ? this._sym({ icon: c.header_icon || 'shi:smart-home', name: '' }, 'ico') : ''}${this._badge(kind === 'busy' ? 'ok' : kind, kind === 'busy')}</span>`;
     ucPatchSafe(this._box, `
       <div class="kopf">${head}<div class="kt"><div class="kn ell">${ucEsc(sum)}</div><div class="ks ell">${ucEsc([c.name, sec].filter(Boolean).join(' · '))}</div></div></div>
-      <div class="grid" style="--cols:${this._cols()}">${items.length ? items.map((i) => this._tile(i)).join('') : '<div class="leer">Keine Update-Entitäten gefunden.</div>'}</div>
+      ${items.length ? [['apps', 'Apps'], ['mp', 'Integrationen']].map(([k, t]) => this._section(k, t, items.filter((i) => i.sec === k))).join('') : '<div class="leer">Keine Update-Entitäten gefunden.</div>'}
       <div class="st"><span class="ell">${r.busy ? ucEsc(r.msg) : ''}</span><span>${r.busy && r.total ? `${r.done} / ${r.total}` : ''}</span></div>
       <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>
       <div class="bt">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
@@ -339,11 +434,23 @@ class UpdateCard extends HTMLElement {
   }
 
   async _check() {
-    const ids = this._items().filter((i) => !i.app).map((i) => i.entity);
-    if (this._config.apps_sensor) ids.push(this._config.apps_sensor);
-    this._set({ msg: 'Prüfe auf neue Versionen …', total: ids.length, done: 0 });
+    const ids = this._items().filter((i) => !i.app).flatMap((i) => (i.group ? i.ids : [i.entity]));
+    const total = ids.length + (this._config.apps_sensor ? 1 : 0);
+    this._set({ msg: 'Prüfe auf neue Versionen …', total, done: 0 });
     let n = 0;
-    await Promise.allSettled(ids.map((id) => this._hass.callService('homeassistant', 'update_entity', { entity_id: id }).finally(() => this._set({ done: ++n }))));
+    const tick = () => this._set({ done: ++n });
+    // Je Karte erst das Repository im Marketplace neu laden („Informationen aktualisieren“), dann die Update-Entität; höchstens 4 gleichzeitig
+    const one = async (id) => {
+      try {
+        const mid = this._config.refresh_repos === false ? '' : await this._mid(id);
+        if (mid) await this._hass.callWS({ type: 'marketplace/repository/refresh', repository: mid });
+      } catch (e) { /* weiter mit der Entität */ }
+      try { await this._hass.callService('homeassistant', 'update_entity', { entity_id: id }); } catch (e) { /* ignorieren */ }
+      tick();
+    };
+    const queue = [...ids];
+    await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => { while (queue.length) await one(queue.shift()); }));
+    if (this._config.apps_sensor) { try { await this._hass.callService('homeassistant', 'update_entity', { entity_id: this._config.apps_sensor }); } catch (e) { /* ignorieren */ } tick(); }
     const d = new Date();
     this._set({ msg: `Geprüft um ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` });
   }
@@ -351,8 +458,11 @@ class UpdateCard extends HTMLElement {
   // Marketplace-Karten nacheinander installieren, danach die eigenen Apps (falls ein Apps-Sensor eingestellt ist)
   async _install() {
     const all = this._items().filter((i) => i.kind === 'upd');
-    const todo = all.filter((i) => !i.app), apps = all.filter((i) => i.app);
+    // Sammeleintrag nur mit, wenn „Weitere Erweiterungen mitaktualisieren“ aktiv ist
+    const todo = all.flatMap((i) => (i.app ? [] : i.group ? (this._config.update_others ? i.updIds.map((entity) => ({ entity, name: this._hass.states[entity]?.attributes?.friendly_name || entity })) : []) : [i]));
+    const apps = all.filter((i) => i.app);
     if (!all.length) { this._set({ msg: 'Alles aktuell' }); return { ok: 0, err: 0 }; }
+    if (!todo.length && !apps.length) { this._set({ msg: 'Nur weitere Erweiterungen verfügbar (werden hier nicht installiert)' }); return { ok: 0, err: 0 }; }
     this._set({ total: todo.length + (apps.length ? 1 : 0), done: 0 });
     let ok = 0, err = 0;
     for (const it of todo) {
@@ -480,6 +590,7 @@ class UpdateCardEditor extends HTMLElement {
   _entities() { return (this._config.entities || []).map((e) => (typeof e === 'string' ? { entity: e } : e)); }
 
   _tabCards() {
+    const c = this._c;
     const list = this._entities();
     const nameOf = (e) => e.name || this._hass?.states?.[e.entity]?.attributes?.friendly_name || e.entity || 'Neu';
     const rows = list.map((e, i) => {
@@ -488,24 +599,31 @@ class UpdateCardEditor extends HTMLElement {
         <button class="main" data-openrow="${i}" aria-expanded="${open}"><span class="mini">${this._symOf(e, nameOf(e))}</span><span class="ell">${ucEsc(nameOf(e))}<small>${ucEsc(e.entity || 'noch keine Entität')}</small></span>${ucChev(open)}</button></div>
         ${open ? `<div class="body"><div class="haf" data-i="${i}"></div>
           <em>Anzeigename</em><input type="text" data-name="${i}" value="${ucEsc(e.name || '')}" placeholder="Name aus Home Assistant">
+          <em>Marketplace-Nummer (optional, steht am Ende der Marketplace-Adresse)</em><input type="text" data-mid="${i}" value="${ucEsc(e.marketplace_id || '')}" placeholder="automatisch">
           ${this._foldBox(`sym${i}`, 'Symbol', this._picker(i, e.icon), `<span class="mini">${this._symOf(e, nameOf(e))}</span>`)}
           <div class="acts"><button class="del" data-del="${i}">Eintrag entfernen</button></div></div>` : ''}</div>`;
     }).join('');
     return `<div class="card pad"><em>GitHub-Benutzer für die automatische Liste</em><input type="text" data-cfg-text="owner" value="${ucEsc(this._config.owner || '')}" placeholder="z. B. dein GitHub-Name">
-      <p>Ohne Einträge zeigt die Karte alle Marketplace-Updates dieses Benutzers; leer = alle mit GitHub-Link.</p></div>
+      <p>Die Karte zeigt automatisch alle Marketplace-Updates dieses Benutzers; leer = alle mit GitHub-Link.</p>
+      ${this._switch('data-cfg-bool="auto"', c.auto, 'Automatische Liste verwenden')}
+      ${this._switch('data-cfg-bool="others"', c.others, 'Übrige Erweiterungen als ein Eintrag')}
+      ${this._switch('data-cfg-bool="update_others"', c.update_others, 'Übrige beim Aktualisieren mitnehmen')}
+      ${this._switch('data-cfg-bool="refresh_repos"', c.refresh_repos, 'Beim Prüfen Repositories im Marketplace neu laden')}
+      <em>Marketplace-Adresse eines Eintrags (optional)</em><input type="text" data-cfg-text="marketplace_url" value="${ucEsc(this._config.marketplace_url || '')}" placeholder="/marketplace/repository/{id}">
+      <p>Beim Tippen auf eine Kachel wird diese Adresse geöffnet. Platzhalter: {id} (Marketplace-Nummer), {repo}, {owner}, {name}, {entity}. Ohne bekannte Nummer öffnet sich die Detailansicht der Entität.</p></div>
       <div class="card pad"><em>Eigene Apps (optional): Sensor mit dem Status</em><input type="text" data-cfg-text="apps_sensor" value="${ucEsc(this._config.apps_sensor || '')}" placeholder="z. B. sensor.apps_update">
       <em>Log öffnen über (optional)</em><input type="text" data-cfg-text="log_path" value="${ucEsc(this._config.log_path || '')}" placeholder="z. B. #apps-update-log">
       <p>Mit Sensor zeigt die Karte deine Apps mit an und aktualisiert sie über den Server-Befehl apps_update_starten mit.</p></div>
-      <div class="list">${rows || '<p>Keine Einträge: die Karte zeigt automatisch die Update-Entitäten laut GitHub-Benutzer oben.</p>'}</div>
+      <div class="list">${rows || '<p>Keine eigenen Einträge: die Karte zeigt die automatische Liste.</p>'}</div>
       <button class="add" data-new>Karte hinzufügen</button>
-      <button class="add" data-find>Alle Marketplace-Karten übernehmen</button>
-      <p>Mit Einträgen bestimmst du Auswahl, Reihenfolge, Namen und Symbole selbst.</p>`;
+      <button class="add" data-find ${this._autoRest().length ? '' : 'disabled'}>Automatische Liste zum Sortieren übernehmen</button>
+      <p>Einträge bestimmen Reihenfolge, Namen und Symbole; weitere Karten kommen zusätzlich zur automatischen Liste dazu.</p>`;
   }
 
   _tabView() {
     const c = this._c;
     return `<div class="card pad"><em>Titel</em><input type="text" data-cfg-text="name" value="${ucEsc(this._config.name ?? '')}" placeholder="ohne Titel">
-      <em>Kacheln je Zeile</em>${this._chips('data-cfg="columns" data-n', c.columns, [1, 2, 3, 4].map((n) => [n, String(n)]))}
+      <em>Kacheln je Zeile</em>${this._chips('data-cfg="columns" data-n', c.columns, [1, 2, 3, 4, 5, 6].map((n) => [n, String(n)]))}
       <p>Auf schmalen Bildschirmen werden es automatisch weniger, damit nichts abgeschnitten wird.</p>
       ${this._switch('data-cfg-bool="show_icons"', c.show_icons, 'Symbole anzeigen')}
       ${c.show_icons ? `<em>Symbolstil</em><div class="styles">${UC_STYLES.map(([v, t]) => `<button data-cfg="icon_style" data-v="${v}" class="${c.icon_style === v ? 'sel' : ''}">${this._symImg('smart-home', v)}<span>${t}</span></button>`).join('')}</div>` : ''}
@@ -559,6 +677,7 @@ class UpdateCardEditor extends HTMLElement {
     q('[data-hue]', 'change', (el) => this._setPath('accent_color', ucHue(el.value * 3.6)));
     q('[data-hex]', 'change', (el) => { const v = el.value.trim().replace(/^#?/, '#').toUpperCase(); if (ucColor(v) === v) this._setPath('accent_color', v); else el.value = ucColor(this._c.accent_color); });
     q('[data-openrow]', 'click', (el) => { const i = Number(el.dataset.openrow); this._open = this._open === i ? -1 : i; this._fold = ''; this._render(); });
+    q('[data-mid]', 'change', (el) => this._entSet(Number(el.dataset.mid), 'marketplace_id', el.value.trim().replace(/\D/g, ''), false));
     q('[data-name]', 'change', (el) => this._entSet(Number(el.dataset.name), 'name', el.value.trim()));
     q('[data-pick]', 'click', (el) => this._entSet(Number(el.dataset.pick), 'icon', el.dataset.v));
     q('[data-pick-text]', 'change', (el) => this._entSet(Number(el.dataset.pickText), 'icon', el.value.trim()));
@@ -568,11 +687,16 @@ class UpdateCardEditor extends HTMLElement {
     q('.grip', 'pointerdown', (el, e) => this._drag(el, e));
   }
 
-  // Alle Update-Entitäten mit GitHub-Link übernehmen
+  // Automatisch gefundene Karten, die noch nicht als eigener Eintrag vorhanden sind
+  _autoRest() {
+    if (this._config.auto === false) return [];
+    const have = this._entities().map((e) => e.entity);
+    return ucAuto(this._hass?.states || {}, this._config.owner).filter((id) => !have.includes(id));
+  }
+  // Automatische Liste als eigene Einträge übernehmen (zum Sortieren, Umbenennen, Symbole ändern)
   _findAll() {
-    const st = this._hass?.states || {}, have = this._entities().map((e) => e.entity);
-    const add = ucAuto(st, this._config.owner).filter((id) => !have.includes(id)).map((entity) => ({ entity }));
-    if (!add.length) { window.alert('Keine weiteren Marketplace-Updates gefunden.'); return; }
+    const add = this._autoRest().map((entity) => ({ entity }));
+    if (!add.length) return;
     this._config = { ...this._config, entities: [...this._entities(), ...add] };
     this._fire(); this._render();
   }
@@ -606,7 +730,7 @@ class UpdateCardEditor extends HTMLElement {
     const out = { type: this._config.type || 'custom:update-card' };
     for (const [k, v] of Object.entries(this._config)) {
       if (k === 'type') continue;
-      if (k === 'entities') { const l = (v || []).filter((e) => e && e.entity); if (l.length) out[k] = l.map((e) => (Object.keys(e).length === 1 ? e.entity : e)); continue; }
+      if (k === 'entities') { const l = this._entities().filter((e) => e && e.entity); if (l.length) out[k] = l.map((e) => (Object.keys(e).length === 1 ? e.entity : e)); continue; }
       if (v === '' || v === undefined || v === null) continue;
       if (JSON.stringify(v) === JSON.stringify(UC_DEFAULTS[k])) continue;
       out[k] = v;
