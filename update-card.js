@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.4.1';
+const UC_VERSION = '1.5.0';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -25,6 +25,8 @@ const UC_DEFAULTS = {
   show_icons: true,
   icon_style: '3d-frei',
   accent_color: UC_COL.accent,
+  section_style: 'keine',
+  section_color: '#808080',
   buttons: ['check', 'update', 'update_restart', 'restart'],
 };
 
@@ -89,7 +91,7 @@ function ucMorph(a, b) {
 
 const UC_COLORS = ['#FFE8A2', '#FFC20D', '#FFFFCC', '#CC9900', '#EF8D4B', '#F8CBAD', '#FF9999', '#FFCCFF', '#CCCCFF', '#CCFFFF', '#BCDFCE', '#C6E0B4', '#9AC1E4', '#5B9BD5', '#8497B0', '#EDEDED'];
 const UC_COLORS_MORE = ['#F2F2F2', '#D9D9D9', '#BFBFBF', '#A6A6A6', '#808080', '#FFFFFF', '#FFF3B0', '#FFD54F', '#FFB300', '#FF8A65', '#E57373', '#81C784', '#4DD0E1', '#9575CD'];
-const ucColor = (v) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v.toUpperCase() : UC_COL.accent);
+const ucColor = (v, d = UC_COL.accent) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v.toUpperCase() : d);
 const ucHue = (h) => '#' + [0, 8, 4].map((n) => Math.round(255 * (0.75 - 0.25 * Math.max(-1, Math.min((n + h / 30) % 12 - 3, 9 - (n + h / 30) % 12, 1)))).toString(16).padStart(2, '0')).join('').toUpperCase();
 const UC_STYLES = [['3d-frei', '3D'], ['3d', '3D mit Sockel'], ['2d-frei', '2D'], ['2d', '2D mit Sockel'], ['icon-frei', 'Icon'], ['linie', 'Linie']];
 const ucChev = (up) => `<svg width="16" height="16" viewBox="0 0 24 24"><path d="${up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -177,12 +179,13 @@ const UC_CSS = `
   .t.na { opacity:.6; }
   /* Zähler wie bei Handy-Benachrichtigungen */
   .nbadge { position:absolute; top:6px; right:8px; min-width:20px; height:20px; padding:0 6px; box-sizing:border-box; border-radius:10px; background:#FF5B5B; color:#000; font-size:11px; font-weight:700; line-height:20px; text-align:center; font-variant-numeric:tabular-nums; box-shadow:0 0 0 2px var(--secondary-background-color, #EDEDED); }
-  .t.hasb .tt { padding-right:18px; }
+  .t.hasb .tt { padding-right:24px; }
   .tt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
   .tn { font-size:14px; font-weight:600; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
   /* Bereiche (Apps, Integrationen): eigene getönte Fläche mit Kopfzeile zum Auf- und Zuklappen */
-  .sec { --sc:#9AC1E4; border-radius:14px; padding:4px 6px 2px; margin:0 0 8px; background:color-mix(in srgb, var(--sc) 16%, transparent); box-shadow:inset 3px 0 0 var(--sc); }
-  .sec.apps { --sc:#C6E0B4; }
+  .sec { --sc:#808080; border-radius:14px; padding:4px 6px 2px; margin:0 0 8px; background:color-mix(in srgb, var(--sc) 9%, transparent); }
+  .sec.keine { background:none; padding:0; margin-bottom:4px; }
+  .sec.keine .sh { padding:0 4px; }
   .sh { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; padding:0 4px 0 8px; border:0; background:none; font:inherit; color:var(--primary-text-color); cursor:pointer; text-align:left; -webkit-tap-highlight-color:transparent; }
   .sh .shn { flex:1; min-width:0; font-size:13px; font-weight:600; }
   .sh .shc { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -228,17 +231,25 @@ class UpdateCard extends HTMLElement {
 
   // Auf-/Zuklappzustand der Bereiche, gemerkt je Gerät (eine Ablage je Kartenname)
   _foldKey() { return `update-card.fold.${this._config?.name || ''}`; }
-  _isOpen(sec) { return this._fold[sec] !== false; }
-  // Hauptkachel: ist irgendein Bereich offen, werden alle zugeklappt, sonst alle aufgeklappt
-  _toggleAll() {
-    const secs = [...new Set(this._items().map((i) => i.sec))];
-    const open = secs.some((k) => this._isOpen(k));
-    this._fold = { ...this._fold, ...Object.fromEntries(secs.map((k) => [k, !open])) };
+  _isOpen(sec) { return !this._fold.all && this._fold[sec] !== false; }
+  // Einzelzustand eines Bereichs; ist alles zugeklappt (Hauptkachel), öffnet ein Tipp nur diesen Bereich, die übrigen bleiben zu
+  _toggle(sec) {
+    const f = { ...this._fold };
+    if (f.all) {
+      [...new Set(this._items().map((i) => i.sec))].forEach((k) => { f[k] = k === sec; });
+      f.all = false;
+    } else f[sec] = f[sec] === false;
+    this._fold = f;
     ucStore(this._foldKey(), this._fold);
     this._render();
   }
-  _toggle(sec) {
-    this._fold = { ...this._fold, [sec]: !this._isOpen(sec) };
+  // Hauptkachel: klappt alle Bereiche zu bzw. wieder auf; die einzelnen Zustände der Bereiche bleiben dabei erhalten
+  _toggleAll() {
+    const secs = [...new Set(this._items().map((i) => i.sec))];
+    const f = { ...this._fold };
+    if (secs.some((k) => this._isOpen(k))) f.all = true;
+    else { f.all = false; if (!secs.some((k) => f[k] !== false)) secs.forEach((k) => { f[k] = true; }); }
+    this._fold = f;
     ucStore(this._foldKey(), this._fold);
     this._render();
   }
@@ -477,7 +488,9 @@ class UpdateCard extends HTMLElement {
     const open = this._isOpen(k);
     const u = list.reduce((s, i) => s + (i.group ? i.updates : i.kind === 'upd' ? 1 : 0), 0);
     const cnt = u ? `<span class="shc upd">${u} ${u === 1 ? 'Update' : 'Updates'}</span>` : '<span class="shc">aktuell</span>';
-    return `<div class="sec ${k}"><button class="sh" data-sec="${k}" aria-expanded="${open}"><span class="shn">${title}</span>${cnt}${ucChev(open)}</button>
+    const st = this._config.section_style;
+    const col = st === 'farbig' ? (k === 'apps' ? '#C6E0B4' : '#9AC1E4') : ucColor(this._config.section_color, '#808080');
+    return `<div class="sec ${k}${st === 'keine' ? ' keine' : ''}" style="--sc:${col}"><button class="sh" data-sec="${k}" aria-expanded="${open}"><span class="shn">${title}</span>${cnt}${ucChev(open)}</button>
       ${open ? `<div class="grid" style="--cols:${this._cols()}">${list.map((i) => this._tile(i)).join('')}</div>` : ''}</div>`;
   }
 
@@ -695,11 +708,12 @@ class UpdateCardEditor extends HTMLElement {
     return `<button class="fold" data-fold="${key}" aria-expanded="${open}"><span>${label}</span>${right}${ucChev(open)}</button>${open ? `<div class="foldin">${inner}</div>` : ''}`;
   }
 
-  _colorPicker(cur) {
-    const c = ucColor(cur);
-    return this._foldBox('color', 'Farbe der Hervorhebung', `<div class="swatches">${[...UC_COLORS, ...UC_COLORS_MORE].map((x) => `<button data-color="${x}" style="background:${x}" class="${c === x ? 'on' : ''}" aria-label="${x}"></button>`).join('')}</div>
-      <em>Frei wählen</em><div class="range"><input class="hue" type="range" min="0" max="100" value="12" data-hue aria-label="Farbton"></div>
-      <div class="hex"><s style="background:${c}"></s><input type="text" data-hex value="${c}" maxlength="7" aria-label="Farbcode"></div>`, `<s style="background:${c}"></s>`);
+  // Farbwähler (Palette, Farbton, Hex); key = Einstellung, fk = Klappbereich, label = Beschriftung
+  _colorPicker(cur, key = 'accent_color', fk = 'color', label = 'Farbe der Hervorhebung', def = UC_COL.accent) {
+    const c = ucColor(cur, def);
+    return this._foldBox(fk, label, `<div class="swatches">${[...UC_COLORS, ...UC_COLORS_MORE].map((x) => `<button data-color="${x}" data-ck="${key}" style="background:${x}" class="${c === x ? 'on' : ''}" aria-label="${x}"></button>`).join('')}</div>
+      <em>Frei wählen</em><div class="range"><input class="hue" type="range" min="0" max="100" value="12" data-hue data-ck="${key}" aria-label="Farbton"></div>
+      <div class="hex"><s style="background:${c}"></s><input type="text" data-hex data-ck="${key}" data-def="${def}" value="${c}" maxlength="7" aria-label="Farbcode"></div>`, `<s style="background:${c}"></s>`);
   }
 
   // ---------- Reiter ----------
@@ -744,7 +758,9 @@ class UpdateCardEditor extends HTMLElement {
       <p>Auf schmalen Bildschirmen werden es automatisch weniger, damit nichts abgeschnitten wird.</p>
       ${this._switch('data-cfg-bool="show_icons"', c.show_icons, 'Symbole anzeigen')}
       ${c.show_icons ? `<em>Symbolstil</em><div class="styles">${UC_STYLES.map(([v, t]) => `<button data-cfg="icon_style" data-v="${v}" class="${c.icon_style === v ? 'sel' : ''}">${this._symImg('smart-home', v)}<span>${t}</span></button>`).join('')}</div>` : ''}
-      ${this._colorPicker(c.accent_color)}</div>
+      ${this._colorPicker(c.accent_color)}
+      <em>Hinterlegung der Bereiche</em>${this._chips('data-cfg="section_style"', c.section_style, [['keine', 'Keine'], ['einheitlich', 'Einheitlich'], ['farbig', 'Je Bereich verschieden']])}
+      ${c.section_style === 'einheitlich' ? this._colorPicker(c.section_color, 'section_color', 'seccolor', 'Farbe der Hinterlegung', '#808080') : ''}</div>
       <div class="card pad"><em>Knöpfe</em>${UC_BUTTONS.map(([k, l]) => this._switch(`data-btn="${k}"`, c.buttons.includes(k), l)).join('')}
       <p>Neustart-Knöpfe fragen vor dem Auslösen noch einmal nach.</p></div>`;
   }
@@ -789,10 +805,10 @@ class UpdateCardEditor extends HTMLElement {
     q('[data-cfg-text]', 'change', (el) => this._setPath(el.dataset.cfgText, el.value.trim()));
     q('[data-cfg-bool]', 'change', (el) => this._setPath(el.dataset.cfgBool, el.checked));
     q('[data-btn]', 'change', () => this._setPath('buttons', UC_BUTTONS.map(([k]) => k).filter((k) => this.shadowRoot.querySelector(`[data-btn="${k}"]`).checked)));
-    q('[data-color]', 'click', (el) => this._setPath('accent_color', el.dataset.color));
+    q('[data-color]', 'click', (el) => this._setPath(el.dataset.ck, el.dataset.color));
     q('[data-hue]', 'input', (el) => { const c = ucHue(el.value * 3.6), box = el.closest('.foldin'); box.querySelector('.hex s').style.background = c; box.querySelector('[data-hex]').value = c; });
-    q('[data-hue]', 'change', (el) => this._setPath('accent_color', ucHue(el.value * 3.6)));
-    q('[data-hex]', 'change', (el) => { const v = el.value.trim().replace(/^#?/, '#').toUpperCase(); if (ucColor(v) === v) this._setPath('accent_color', v); else el.value = ucColor(this._c.accent_color); });
+    q('[data-hue]', 'change', (el) => this._setPath(el.dataset.ck, ucHue(el.value * 3.6)));
+    q('[data-hex]', 'change', (el) => { const v = el.value.trim().replace(/^#?/, '#').toUpperCase(); if (ucColor(v, '') === v) this._setPath(el.dataset.ck, v); else el.value = ucColor(this._c[el.dataset.ck], el.dataset.def); });
     q('[data-openrow]', 'click', (el) => { const i = Number(el.dataset.openrow); this._open = this._open === i ? -1 : i; this._fold = ''; this._render(); });
     q('[data-mid]', 'change', (el) => this._entSet(Number(el.dataset.mid), 'marketplace_id', el.value.trim().replace(/\D/g, ''), false));
     q('[data-name]', 'change', (el) => this._entSet(Number(el.dataset.name), 'name', el.value.trim()));

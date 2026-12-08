@@ -17,7 +17,7 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 
 - Eine Kachel je Karte: Symbol, Name und installierte Version (bei Update „alt → neu“); eine Plakette am Symbol zeigt den Zustand (grünes Häkchen aktuell, gelber Pfeil Update verfügbar, blaue Pfeile wird installiert); die Kopfzeile fasst den Stand zusammen
 - Die Karte zeigt automatisch die Update-Entitäten eines GitHub-Benutzers (`owner`), ohne Angabe alle mit GitHub-Link; zusätzlich ergänzte Karten kommen dazu (die automatische Liste bleibt erhalten), Reihenfolge, Namen und Symbole stellst du selbst ein
-- Eigene Bereiche **Apps** und **Integrationen**, jeweils auf- und zuklappbar; ein Tipp auf die Hauptkachel oben klappt alle Bereiche zugleich ein oder aus; der Zustand wird je Gerät gemerkt
+- Eigene Bereiche **Apps** und **Integrationen**, jeweils auf- und zuklappbar; ein Tipp auf die Hauptkachel oben klappt alle Bereiche zugleich ein oder aus (die einzelnen Zustände bleiben erhalten); der Zustand wird je Gerät gemerkt
 - Alle übrigen Marketplace-Erweiterungen (nicht vom eigenen GitHub-Benutzer) erscheinen als ein Sammeleintrag „Weitere Erweiterungen“; sie werden nur mit aktualisiert, wenn du es einschaltest
 - Tippen auf eine Kachel öffnet den Marketplace-Eintrag (Adresse über `marketplace_url`)
 - Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei allen Karten nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
@@ -74,6 +74,8 @@ entities:
 | `refresh_repos` | `true` | „Neu prüfen“ lädt zuerst jedes Repository im Marketplace neu (wie „Informationen aktualisieren“), danach die Update-Entität; sonst nur die Entitäten |
 | `marketplace_url` | `/marketplace/repository/{id}` | Adresse, die beim Tippen auf eine Kachel geöffnet wird; Platzhalter `{id}` (Marketplace-Nummer), `{repo}`, `{owner}`, `{name}`, `{entity}`. Ohne bekannte Nummer öffnet sich die Detailansicht der Entität |
 | `columns` | `3` | Kacheln je Zeile (1 bis 6). Auf schmalen Bildschirmen automatisch weniger |
+| `section_style` | `keine` | Hinterlegung der Bereiche: `keine` (schlichte Überschriften), `einheitlich` (eine dezente Farbe) oder `farbig` (je Bereich eine andere) |
+| `section_color` | `#808080` | Farbe der einheitlichen Hinterlegung; im Editor aus der Palette wählbar |
 | `show_icons` | `true` | Symbole anzeigen |
 | `icon_style` | `3d-frei` | Symbolstil: `3d-frei`, `3d` (mit Sockel), `2d-frei`, `2d` (mit Sockel), `icon-frei`, `linie` |
 | `accent_color` | `#5B9BD5` | Hervorhebungsfarbe (Aktualisieren-Knopf, Fortschritt); im Editor aus der Palette wählbar, per YAML auch als Hex-Wert |
