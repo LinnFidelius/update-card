@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.4.0';
+const UC_VERSION = '1.4.1';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -163,6 +163,7 @@ const UC_CSS = `
   .tap { cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
   .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .kopf { display:flex; align-items:center; gap:12px; min-height:48px; margin-bottom:8px; padding:4px 6px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); }
+  .kopf svg { flex:none; margin-right:6px; color:var(--secondary-text-color); }
   .kb { position:relative; flex:none; width:36px; height:36px; display:flex; align-items:center; justify-content:center; }
   .kb img, .kb .ln { width:36px; height:36px; object-fit:contain; display:flex; align-items:center; justify-content:center; }
   .kt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
@@ -228,6 +229,14 @@ class UpdateCard extends HTMLElement {
   // Auf-/Zuklappzustand der Bereiche, gemerkt je Gerät (eine Ablage je Kartenname)
   _foldKey() { return `update-card.fold.${this._config?.name || ''}`; }
   _isOpen(sec) { return this._fold[sec] !== false; }
+  // Hauptkachel: ist irgendein Bereich offen, werden alle zugeklappt, sonst alle aufgeklappt
+  _toggleAll() {
+    const secs = [...new Set(this._items().map((i) => i.sec))];
+    const open = secs.some((k) => this._isOpen(k));
+    this._fold = { ...this._fold, ...Object.fromEntries(secs.map((k) => [k, !open])) };
+    ucStore(this._foldKey(), this._fold);
+    this._render();
+  }
   _toggle(sec) {
     this._fold = { ...this._fold, [sec]: !this._isOpen(sec) };
     ucStore(this._foldKey(), this._fold);
@@ -270,6 +279,7 @@ class UpdateCard extends HTMLElement {
     this._box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-b]');
       if (b) { this._press(b.dataset.b); return; }
+      if (e.target.closest('[data-kopf]')) { this._toggleAll(); return; }
       const s = e.target.closest('[data-sec]');
       if (s) { this._toggle(s.dataset.sec); return; }
       const t = e.target.closest('[data-e]');
@@ -491,11 +501,12 @@ class UpdateCard extends HTMLElement {
       sec = `Letzter Lauf: ${a.last_run || '–'}${rc && rc !== 'None' ? ` (${rc === '0' ? 'ok' : 'Fehler'})` : ''}`;
     }
     const pct = r.pct != null ? r.pct : r.total ? Math.round((r.done / r.total) * 100) : 0;
+    const anyOpen = items.some((i) => this._isOpen(i.sec));
     const btns = UC_BUTTONS.filter(([k]) => c.buttons.includes(k));
     if (c.log_path) btns.push(['log', 'Log', 'mdi:text-box-outline']);
     const head = `<span class="kb${c.show_icons ? '' : ' nb'}">${c.show_icons ? this._sym({ icon: c.header_icon || 'shi:smart-home', name: '' }, 'ico') : ''}${this._badge(kind === 'busy' ? 'ok' : kind, kind === 'busy')}</span>`;
     ucPatchSafe(this._box, `
-      <div class="kopf">${head}<div class="kt"><div class="kn ell">${ucEsc(sum)}</div><div class="ks ell">${ucEsc([c.name, sec].filter(Boolean).join(' · '))}</div></div></div>
+      <div class="kopf tap" data-kopf role="button" aria-expanded="${anyOpen}">${head}<div class="kt"><div class="kn ell">${ucEsc(sum)}</div><div class="ks ell">${ucEsc([c.name, sec].filter(Boolean).join(' · '))}</div></div>${items.length ? ucChev(anyOpen) : ''}</div>
       ${items.length ? [['apps', 'Apps'], ['mp', 'Integrationen']].map(([k, t]) => this._section(k, t, items.filter((i) => i.sec === k))).join('') : '<div class="leer">Keine Update-Entitäten gefunden.</div>'}
       <div class="st"><span class="ell">${r.busy ? ucEsc(r.msg) : ''}</span><span>${r.busy && r.total ? `${r.done} / ${r.total}` : ''}</span></div>
       <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>

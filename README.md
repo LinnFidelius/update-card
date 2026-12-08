@@ -17,7 +17,7 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 
 - Eine Kachel je Karte: Symbol, Name und installierte Version (bei Update „alt → neu“); eine Plakette am Symbol zeigt den Zustand (grünes Häkchen aktuell, gelber Pfeil Update verfügbar, blaue Pfeile wird installiert); die Kopfzeile fasst den Stand zusammen
 - Die Karte zeigt automatisch die Update-Entitäten eines GitHub-Benutzers (`owner`), ohne Angabe alle mit GitHub-Link; zusätzlich ergänzte Karten kommen dazu (die automatische Liste bleibt erhalten), Reihenfolge, Namen und Symbole stellst du selbst ein
-- Eigene Bereiche **Apps** und **Integrationen**, jeweils auf- und zuklappbar; der Zustand wird je Gerät gemerkt
+- Eigene Bereiche **Apps** und **Integrationen**, jeweils auf- und zuklappbar; ein Tipp auf die Hauptkachel oben klappt alle Bereiche zugleich ein oder aus; der Zustand wird je Gerät gemerkt
 - Alle übrigen Marketplace-Erweiterungen (nicht vom eigenen GitHub-Benutzer) erscheinen als ein Sammeleintrag „Weitere Erweiterungen“; sie werden nur mit aktualisiert, wenn du es einschaltest
 - Tippen auf eine Kachel öffnet den Marketplace-Eintrag (Adresse über `marketplace_url`)
 - Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei allen Karten nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
