@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.5.1';
+const UC_VERSION = '1.5.2';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -196,6 +196,7 @@ const UC_CSS = `
   .ln { color:var(--acc); }
   .pb { position:absolute; left:0; right:0; bottom:0; height:3px; }
   .pb i { display:block; height:100%; background:var(--acc); width:0; transition:width .4s; }
+  .rs { font-size:12px; line-height:1.35; padding:6px 10px; border-radius:8px; border-left:3px solid var(--acc, var(--primary-color)); background:color-mix(in srgb, var(--acc, var(--primary-color)) 14%, transparent); color:var(--primary-text-color); }
   .st { display:flex; justify-content:space-between; gap:8px; min-height:16px; font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
   .bar { height:6px; border-radius:3px; background:var(--divider-color); margin:4px 0 10px; overflow:hidden; }
   .bar i { display:block; height:100%; width:0; background:color-mix(in srgb, var(--acc) 80%, transparent); transition:width .6s; }
@@ -376,6 +377,7 @@ class UpdateCard extends HTMLElement {
       try { await this._hass.callService('update', 'install', { entity_id: id }); ok++; } catch (e) { err++; }
     }
     this._dcur = ''; this._dbusy = false;
+    if (ok) this._markRestart();
     this._dmsg = err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert`;
     this._dlgRender(); this._render();
   }
@@ -527,6 +529,7 @@ class UpdateCard extends HTMLElement {
       ${!items.length ? '<div class="leer">Keine Update-Entitäten gefunden.</div>' : this._fold.all ? '' : [['apps', 'Apps'], ['mp', 'Integrationen']].map(([k, t]) => this._section(k, t, items.filter((i) => i.sec === k))).join('')}
       ${this._fold.all && !r.busy ? '' : `<div class="st"><span class="ell">${r.busy ? ucEsc(r.msg) : ''}</span><span>${r.busy && r.total ? `${r.done} / ${r.total}` : ''}</span></div>
       <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>`}
+      ${this._needsRestart() ? '<div class="rs" role="status">Neustart von Home Assistant ausstehend: Die installierten Updates wirken erst danach.</div>' : ''}
       <div class="bt${(this._w || this.clientWidth || 400) < 560 ? ' nar' : ''}">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
     this._box.style.setProperty('--acc', ucColor(c.accent_color));
     if (this._dlg) this._dlgRender();
@@ -603,6 +606,7 @@ class UpdateCard extends HTMLElement {
       try { await this._hass.callService('update', 'install', { entity_id: it.entity }); ok++; } catch (e) { err++; }
       this._set({ done: ok + err });
     }
+    if (todo.length && ok) this._markRestart();
     let txt = err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert`;
     if (apps.length) {
       this._set({ cur: '', msg: 'Apps werden aktualisiert …' });
@@ -629,7 +633,20 @@ class UpdateCard extends HTMLElement {
     throw new Error('Zeitüberschreitung');
   }
 
+  // Nach installierten Marketplace-Updates wirken diese erst nach einem Neustart von Home Assistant
+  _markRestart() { ucStore(this._restartKey(), Date.now()); }
+  _restartKey() { return 'update-card.restart'; }
+  _needsRestart() {
+    const t = ucStore(this._restartKey());
+    if (!t) return false;
+    // Letzter Start laut Uptime-Sensor (falls vorhanden): liegt er nach dem Update, ist der Hinweis erledigt
+    const boot = Date.parse(this._hass?.states?.['sensor.uptime']?.state || '');
+    if (boot && boot > t) { ucStore(this._restartKey(), null); return false; }
+    return true;
+  }
+
   async _restart() {
+    ucStore(this._restartKey(), null);
     this._set({ msg: 'Home Assistant startet neu …' });
     await this._hass.callService('homeassistant', 'restart', {});
   }
