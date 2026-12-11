@@ -15,9 +15,9 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 
 ## Funktionen
 
-- Eine Kachel je Karte: Symbol, Name und installierte Version (bei Update „alt → neu“); eine Plakette am Symbol zeigt den Zustand (grünes Häkchen aktuell, gelber Pfeil Update verfügbar, blaue Pfeile wird installiert); die Kopfzeile fasst den Stand zusammen
+- Eine Kachel je Karte: Symbol, Name und installierte Version (bei Update „alt → neu“); ein dezenter Farbstreifen zeigt den Zustand (gelb Update verfügbar, blau wird installiert, grau nicht verfügbar; aktuelle Einträge ohne Streifen); die Kopfzeile fasst den Stand zusammen
 - Die Karte zeigt automatisch die Update-Entitäten eines GitHub-Benutzers (`owner`), ohne Angabe alle mit GitHub-Link; zusätzlich ergänzte Karten kommen dazu (die automatische Liste bleibt erhalten), Reihenfolge, Namen und Symbole stellst du selbst ein
-- Eigene Bereiche **Apps** und **Integrationen**, jeweils auf- und zuklappbar; ein Tipp auf die Hauptkachel oben klappt alle Bereiche zugleich ein oder aus (die einzelnen Zustände bleiben erhalten); der Zustand wird je Gerät gemerkt
+- Eigene Bereiche **Apps** und **Integrationen**, jeweils auf- und zuklappbar, auf breiten Bildschirmen nebeneinander; ein Tipp auf die Hauptkachel oben klappt alle Bereiche zugleich ein oder aus (die einzelnen Zustände bleiben erhalten); der Zustand wird je Gerät gemerkt
 - Alle übrigen Marketplace-Erweiterungen (nicht vom eigenen GitHub-Benutzer) erscheinen als ein Sammeleintrag „Weitere Erweiterungen“; sie werden nur mit aktualisiert, wenn du es einschaltest
 - Tippen auf eine Kachel öffnet den Marketplace-Eintrag (Adresse über `marketplace_url`)
 - Vier Knöpfe, einzeln abschaltbar: **Neu prüfen** fragt bei den eigenen Karten (ohne „Weitere Erweiterungen“) nach neuen Versionen, **Aktualisieren** installiert alle vorhandenen Updates nacheinander, **Aktualisieren + Neustart** startet danach Home Assistant neu (nur wenn kein Update fehlschlug), **Home Assistant neu starten**
@@ -27,7 +27,7 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 - Optional Apps: Mit einem Status-Sensor (siehe unten) erscheinen auch eigene Apps als Kacheln, und „Aktualisieren“ startet deren Update über einen Server-Befehl und zeigt den Fortschritt mit
 - Statuszeile mit Fortschrittsbalken während des Prüfens und Installierens; ein fehlgeschlagenes Update stoppt die übrigen nicht
 - Symbole aus den [Smart-Home-Icons](https://github.com/LinnFidelius/smart-home-icons) (ab 1.6.0), passend zum Namen automatisch gewählt, Stil wählbar (3D, 2D, Icon, Linie) oder abschaltbar; ohne die Smart-Home-Icons erscheint ein einfaches Symbol aus Home Assistant
-- Kachelzahl je Zeile einstellbar (1 bis 6), auf schmalen Bildschirmen automatisch weniger; Namen werden umbrochen statt abgeschnitten
+- Kachelzahl je Zeile einstellbar (1 bis 6): bei 1–2 flache Zeilen mit Name und Version nebeneinander, ab 3 Kacheln, schmale Kacheln mit Symbol über dem Namen; Namen und Versionen werden umbrochen statt abgeschnitten
 - Heller und dunkler Modus, ruhige Darstellung ohne springende Elemente
 - Grafischer Editor mit Reitern (Karten, Anzeige) und aufklappbaren Gruppen mit Zusammenfassung, Erklärungen hinter (i), Farbauswahl aus der Palette und Entitätssuche von Home Assistant
 

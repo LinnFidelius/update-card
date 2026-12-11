@@ -172,18 +172,19 @@ const UC_CSS = `
   .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .kopf { display:flex; align-items:center; gap:12px; min-height:48px; margin-bottom:8px; padding:4px 6px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); }
   .kopf > svg { flex:none; margin-right:6px; color:var(--secondary-text-color); }
-  .kb { position:relative; flex:none; width:44px; height:44px; display:flex; align-items:center; justify-content:center; }
-  .kopf .kb, .kopf .kb img, .kopf .kb .ln { width:40px; height:40px; }
-  .kb img, .kb .ln { width:44px; height:44px; object-fit:contain; display:flex; align-items:center; justify-content:center; }
+  .kb { position:relative; flex:none; width:48px; height:48px; display:flex; align-items:center; justify-content:center; }
+  .kopf .kb, .kopf .kb img, .kopf .kb .ln { width:44px; height:44px; }
+  .kb img, .kb .ln { width:48px; height:48px; object-fit:contain; display:flex; align-items:center; justify-content:center; }
+  .kb .ln ha-icon { --mdc-icon-size:30px; }
+  /* Status als dezenter Streifen am linken Rand (nur wenn nicht aktuell) */
+  .t::before, .kopf::before { content:""; position:absolute; left:0; top:10px; bottom:10px; width:4px; border-radius:0 3px 3px 0; background:var(--s, transparent); }
+  .kopf { position:relative; }
   .kb img { transform:translateY(-2px); }
   .kt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
   .kn { font-size:14px; font-weight:600; }
   .ks { font-size:12px; color:var(--secondary-text-color); }
-  .bg { position:absolute; right:-2px; bottom:-2px; width:18px; height:18px; border-radius:50%; background:var(--s); display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px var(--secondary-background-color, #EDEDED); }
-  .nb .bg { position:static; box-shadow:none; }
-  .bg svg { width:12px; height:12px; fill:#000; }
   .grid { display:grid; grid-template-columns:repeat(var(--cols,2), minmax(0,1fr)); gap:8px; margin:0 0 8px; }
-  .t { display:flex; align-items:center; gap:10px; min-height:56px; padding:6px 8px 6px 8px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); min-width:0; box-sizing:border-box; position:relative; overflow:hidden; }
+  .t { display:flex; align-items:center; gap:10px; min-height:60px; padding:6px 8px 6px 10px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); min-width:0; box-sizing:border-box; position:relative; overflow:hidden; }
   .t.na { opacity:.6; }
   /* Zähler wie bei Handy-Benachrichtigungen */
   .nbadge { position:absolute; top:6px; right:8px; min-width:20px; height:20px; padding:0 6px; box-sizing:border-box; border-radius:10px; background:#FF5B5B; color:#000; font-size:11px; font-weight:700; line-height:20px; text-align:center; font-variant-numeric:tabular-nums; box-shadow:0 0 0 2px var(--secondary-background-color, #EDEDED); }
@@ -208,6 +209,16 @@ const UC_CSS = `
   .grid.stk .tv { font-size:11px; }
   .grid.stk .t.hasb .tt { padding-right:0; }
   .grid.stk .nbadge { top:4px; right:4px; }
+  .grid.stk .t::before { top:auto; bottom:0; left:30%; right:30%; width:auto; height:3px; border-radius:3px 3px 0 0; }
+  /* flache Zeilen (1–2 je Zeile): Name und Version in einer Zeile */
+  .grid.flat { gap:6px; }
+  .grid.flat .t { min-height:48px; padding:4px 10px 4px 12px; gap:10px; }
+  .grid.flat .kb, .grid.flat .kb img, .grid.flat .kb .ln { width:40px; height:40px; }
+  .grid.flat .tt { flex-direction:row; flex-wrap:wrap; align-items:baseline; column-gap:8px; }
+  .grid.flat .tn { flex:1 1 auto; }
+  .grid.flat .tv { margin-left:auto; text-align:right; }
+  /* Bereiche nebeneinander */
+  .secs.side { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; }
   .ln { color:var(--acc); }
   .pb { position:absolute; left:0; right:0; bottom:0; height:3px; }
   .pb i { display:block; height:100%; background:var(--acc); width:0; transition:width .4s; }
@@ -230,13 +241,6 @@ const UC_CSS = `
   .leer { opacity:.6; padding:12px 0; text-align:center; grid-column:1 / -1; }
 `;
 
-// Zeichen der Plakette (Material Design Icons)
-const UC_BADGE = {
-  ok: 'M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z',
-  upd: 'M15,20H9V12H4.16L12,4.16L19.84,12H15V20Z',
-  busy: 'M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z',
-  na: 'M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z',
-};
 const UC_SLEEP = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class UpdateCard extends HTMLElement {
@@ -424,10 +428,14 @@ class UpdateCard extends HTMLElement {
   _width() { return (this._w || this.clientWidth || 400) - 28; }
   _cols() {
     const n = Math.max(1, Math.min(6, Number(this._config.columns) || 3));
-    return Math.max(1, Math.min(n, Math.floor((this._width() + 8) / 62)));
+    return Math.max(1, Math.min(n, Math.floor(((this._secW || this._width()) + 8) / 62)));
   }
-  // Schmale Kacheln: Symbol oben, Name und Version darunter (statt abgeschnittener Texte)
-  _stacked() { const c = this._cols(); return (this._width() - (c - 1) * 8) / c < 150; }
+  // Darstellung der Kacheln: 1–2 je Zeile flache Zeilen (wie Shutter Plan), sonst Kacheln; schmale Kacheln mit Symbol oben
+  _layout() {
+    const c = this._cols();
+    if (c <= 2) return 'flat';
+    return ((this._secW || this._width()) - (c - 1) * 8) / c < 150 ? 'stk' : '';
+  }
 
   _apps() { return this._config.apps_sensor ? this._hass?.states?.[this._config.apps_sensor] : null; }
 
@@ -488,22 +496,31 @@ class UpdateCard extends HTMLElement {
     return `<span class="${cls} ln"><ha-icon icon="${ucEsc(ic)}"></ha-icon></span>`;
   }
 
-  _badge(kind, busy) {
+  // Status dezent als Farbstreifen am linken Rand; aktuell = kein Streifen
+  _stripe(kind, busy) {
     const k = busy ? 'busy' : kind;
-    const col = busy ? UC_COL.busy : UC_COL[k];
-    return `<span class="bg" style="--s:${col}"><svg viewBox="0 0 24 24"><path d="${UC_BADGE[k]}"/></svg></span>`;
+    return k === 'ok' ? '' : `--s:${UC_COL[k]}`;
   }
+
 
   _tile(it) {
     const si = this._config.show_icons;
     const ver = it.group ? (it.updates ? `${it.updates} ${it.updates === 1 ? 'Update' : 'Updates'} (von ${it.count})` : `${it.count} aktuell`)
       : it.kind === 'upd' ? `${ucEsc(it.inst)}&nbsp;→ ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
     const sub = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : ver;
-    const mk = `<span class="kb${si ? '' : ' nb'}">${si ? this._sym(it, 'ico') : ''}${this._badge(it.kind, it.busy)}</span>`;
+    const mk = si ? `<span class="kb">${this._sym(it, 'ico')}</span>` : '';
     const nb = it.group && it.updates ? `<span class="nbadge" aria-label="${it.updates} Updates">${it.updates}</span>` : '';
-    return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}${nb ? ' hasb' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}">
+    return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}${nb ? ' hasb' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}" style="${this._stripe(it.kind, it.busy)}">
       ${mk}<div class="tt"><div class="tn">${ucEsc(it.name)}</div><div class="tv">${sub}</div></div>${nb}
       <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
+  }
+
+  // Bereiche Apps und Integrationen; auf breiten Bildschirmen nebeneinander (jeder mit halber Breite)
+  _sections(items) {
+    const secs = [['apps', 'Apps'], ['mp', 'Integrationen']].map(([k, t]) => [k, t, items.filter((i) => i.sec === k)]).filter(([, , l]) => l.length);
+    const side = secs.length === 2 && this._width() >= 640;
+    this._secW = side ? (this._width() - 12) / 2 : this._width();
+    return `<div class="secs${side ? ' side' : ''}">${secs.map(([k, t, l]) => this._section(k, t, l)).join('')}</div>`;
   }
 
   // Bereich mit Kopfzeile (auf-/zuklappbar, Zustand je Gerät) und Kachelraster; ohne Einträge entfällt er
@@ -515,7 +532,7 @@ class UpdateCard extends HTMLElement {
     const st = this._config.section_style;
     const col = st === 'farbig' ? (k === 'apps' ? '#C6E0B4' : '#9AC1E4') : ucColor(this._config.section_color, '#808080');
     return `<div class="sec ${k}${st === 'keine' ? ' keine' : ''}" style="--sc:${col}"><button class="sh" data-sec="${k}" aria-expanded="${open}"><span class="shn">${title}</span>${cnt}${ucChev(open)}</button>
-      ${open ? `<div class="grid${this._stacked() ? ' stk' : ''}" style="--cols:${this._cols()}">${list.map((i) => this._tile(i)).join('')}</div>` : ''}</div>`;
+      ${open ? `<div class="grid ${this._layout()}" style="--cols:${this._cols()}">${list.map((i) => this._tile(i)).join('')}</div>` : ''}</div>`;
   }
 
   _btn(k, label, icon) {
@@ -541,10 +558,10 @@ class UpdateCard extends HTMLElement {
     const anyOpen = items.some((i) => this._isOpen(i.sec));
     const btns = UC_BUTTONS.filter(([k]) => c.buttons.includes(k));
     if (c.log_path) btns.push(['log', 'Log', 'mdi:text-box-outline']);
-    const head = `<span class="kb${c.show_icons ? '' : ' nb'}">${c.show_icons ? this._sym({ icon: c.header_icon || 'shi:smart-home', name: '' }, 'ico') : ''}${this._badge(kind === 'busy' ? 'ok' : kind, kind === 'busy')}</span>`;
+    const head = c.show_icons ? `<span class="kb">${this._sym({ icon: c.header_icon || 'shi:smart-home', name: '' }, 'ico')}</span>` : '';
     ucPatchSafe(this._box, `
-      <div class="kopf tap" data-kopf role="button" aria-expanded="${anyOpen}">${head}<div class="kt"><div class="kn ell">${ucEsc(sum)}</div><div class="ks ell">${ucEsc([c.name, sec].filter(Boolean).join(' · '))}</div></div>${items.length ? ucChev(anyOpen) : ''}</div>
-      ${!items.length ? '<div class="leer">Keine Update-Entitäten gefunden.</div>' : this._fold.all ? '' : [['apps', 'Apps'], ['mp', 'Integrationen']].map(([k, t]) => this._section(k, t, items.filter((i) => i.sec === k))).join('')}
+      <div class="kopf tap" data-kopf role="button" aria-expanded="${anyOpen}" style="${this._stripe(kind === 'busy' ? 'ok' : kind, kind === 'busy')}">${head}<div class="kt"><div class="kn ell">${ucEsc(sum)}</div><div class="ks ell">${ucEsc([c.name, sec].filter(Boolean).join(' · '))}</div></div>${items.length ? ucChev(anyOpen) : ''}</div>
+      ${!items.length ? '<div class="leer">Keine Update-Entitäten gefunden.</div>' : this._fold.all ? '' : this._sections(items)}
       ${this._fold.all && !r.busy ? '' : `<div class="st"><span class="ell">${r.busy ? ucEsc(r.msg) : ''}</span><span>${r.busy && r.total ? `${r.done} / ${r.total}` : ''}</span></div>
       <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>`}
       ${this._needsRestart() ? '<div class="rs" role="status">Neustart von Home Assistant ausstehend</div>' : ''}
