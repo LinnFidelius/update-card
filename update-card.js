@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.5.7';
+const UC_VERSION = '1.6.0';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -97,6 +97,7 @@ const UC_STYLES = [['3d-frei', '3D'], ['3d', '3D mit Sockel'], ['2d-frei', '2D']
 const ucChev = (up) => `<svg width="16" height="16" viewBox="0 0 24 24"><path d="${up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const UC_EDIT_CSS = `
 :host{display:block;font-size:14px;color:var(--primary-text-color);--soft:rgba(128,128,128,.14)}
+*{-webkit-tap-highlight-color:transparent}button:focus{outline:none}button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 button{font:inherit;color:inherit;border:0;background:var(--soft);border-radius:12px;padding:8px 10px;cursor:pointer}
 button.sel{background:var(--acc);color:#000;font-weight:600}
 .tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:3px;background:var(--soft);border-radius:16px;margin-bottom:10px}
@@ -125,6 +126,11 @@ input[type=text],input[type=number]{box-sizing:border-box;width:100%;font:inheri
 .styles{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.styles button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:11px;color:var(--acc)}.styles button span{color:var(--primary-text-color)}.styles img{width:36px;height:36px;object-fit:contain}.styles button.sel span{color:#000}
 .syms{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;max-height:220px;overflow-y:auto;margin-top:6px;color:var(--acc)}.syms button{padding:4px;height:44px;display:flex;align-items:center;justify-content:center}.syms img{width:34px;height:34px;object-fit:contain}.syms .auto{font-size:11px}
 .add{width:100%;margin-top:8px}.acts{display:grid;grid-template-columns:1fr;gap:4px;margin-top:12px}.del{color:var(--error-color,#c33)}
+.grp{margin-bottom:8px}.gh{width:100%;display:flex;align-items:center;gap:10px;background:none;text-align:left;padding:12px;border-radius:0}.gh span{flex:1;min-width:0;display:flex;flex-direction:column}.gh strong{font-size:14px}.gb{padding:0 12px 12px}.gb>em:first-child{margin-top:0}
+.info{width:22px;height:22px;min-width:0;padding:0;border-radius:50%;margin-left:6px;font:italic 700 13px serif;vertical-align:middle}.info[aria-expanded=true]{background:var(--acc);color:#000}
+.help[hidden]{display:none}.help{background:var(--soft);border-radius:12px;padding:10px;line-height:1.5;color:var(--primary-text-color)}
+.acts.two{grid-template-columns:1fr 1fr}.acts button:disabled{opacity:.5;cursor:default}
+em{display:flex;align-items:center}
 .foot{display:flex;justify-content:space-between;gap:8px;margin-top:14px;font-size:12px;color:var(--secondary-text-color)}.foot a{color:inherit}
 `;
 
@@ -183,7 +189,7 @@ const UC_CSS = `
   .nbadge { position:absolute; top:6px; right:8px; min-width:20px; height:20px; padding:0 6px; box-sizing:border-box; border-radius:10px; background:#FF5B5B; color:#000; font-size:11px; font-weight:700; line-height:20px; text-align:center; font-variant-numeric:tabular-nums; box-shadow:0 0 0 2px var(--secondary-background-color, #EDEDED); }
   .t.hasb .tt { padding-right:24px; }
   .tt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
-  .tn { font-size:14px; font-weight:600; line-height:1.2; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
+  .tn { font-size:14px; font-weight:600; line-height:1.2; overflow-wrap:break-word; hyphens:auto; -webkit-hyphens:auto; }
   /* Bereiche (Apps, Integrationen): eigene getönte Fläche mit Kopfzeile zum Auf- und Zuklappen */
   .sec { --sc:#808080; border-radius:14px; padding:4px 6px 2px; margin:0 0 8px; background:color-mix(in srgb, var(--sc) 9%, transparent); }
   .sec.keine { background:none; padding:0; margin-bottom:4px; }
@@ -194,7 +200,14 @@ const UC_CSS = `
   .sh .shc.upd { color:#000; background:#FFC20D; border-radius:9px; padding:1px 8px; font-weight:600; }
   .sh svg { flex:none; }
   .sec .grid { margin:2px 0 6px; }
-  .tv { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
+  .tv { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; overflow-wrap:break-word; }
+  /* schmale Kacheln (viele je Zeile): Symbol oben, Text zentriert darunter, nichts abgeschnitten */
+  .grid.stk .t { flex-direction:column; justify-content:flex-start; gap:4px; min-height:104px; padding:8px 4px 8px; text-align:center; }
+  .grid.stk .tt { flex:none; width:100%; align-items:center; }
+  .grid.stk .tn { font-size:12.5px; }
+  .grid.stk .tv { font-size:11px; }
+  .grid.stk .t.hasb .tt { padding-right:0; }
+  .grid.stk .nbadge { top:4px; right:4px; }
   .ln { color:var(--acc); }
   .pb { position:absolute; left:0; right:0; bottom:0; height:3px; }
   .pb i { display:block; height:100%; background:var(--acc); width:0; transition:width .4s; }
@@ -269,7 +282,7 @@ class UpdateCard extends HTMLElement {
     this._config = ucMerge(UC_DEFAULTS, config || {});
     if (!Array.isArray(this._config.buttons)) this._config.buttons = UC_DEFAULTS.buttons;
     this._fold = ucStore(this._foldKey()) || {};
-    this._build();
+    if (!this._box) this._build();   // nur beim ersten Mal aufbauen, danach nur abgleichen (nichts springt)
     this._render();
   }
 
@@ -292,7 +305,7 @@ class UpdateCard extends HTMLElement {
   disconnectedCallback() { if (this._ro) { this._ro.disconnect(); this._ro = null; } this._dlgClose(); }
 
   _build() {
-    this.shadowRoot.innerHTML = `<style>${UC_CSS}</style><ha-card><div class="uc"></div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${UC_CSS}</style><ha-card><div class="uc" lang="de"></div></ha-card>`;
     this._box = this.shadowRoot.querySelector('.uc');
     this._box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-b]');
@@ -407,11 +420,14 @@ class UpdateCard extends HTMLElement {
     this._dlgBd.style.setProperty('--acc', ucColor(this._config.accent_color));
   }
 
+  // Kacheln je Zeile: die Einstellung gilt; nur wenn eine Kachel schmaler als 54 px würde, automatisch weniger
+  _width() { return (this._w || this.clientWidth || 400) - 28; }
   _cols() {
-    const n = this._config.columns;
-    const w = this._w || this.clientWidth || 400;
-    return Math.max(1, Math.min(n, Math.floor((w - 32) / 125)));
+    const n = Math.max(1, Math.min(6, Number(this._config.columns) || 3));
+    return Math.max(1, Math.min(n, Math.floor((this._width() + 8) / 62)));
   }
+  // Schmale Kacheln: Symbol oben, Name und Version darunter (statt abgeschnittener Texte)
+  _stacked() { const c = this._cols(); return (this._width() - (c - 1) * 8) / c < 150; }
 
   _apps() { return this._config.apps_sensor ? this._hass?.states?.[this._config.apps_sensor] : null; }
 
@@ -481,12 +497,12 @@ class UpdateCard extends HTMLElement {
   _tile(it) {
     const si = this._config.show_icons;
     const ver = it.group ? (it.updates ? `${it.updates} ${it.updates === 1 ? 'Update' : 'Updates'} (von ${it.count})` : `${it.count} aktuell`)
-      : it.kind === 'upd' ? `${ucEsc(it.inst)} → ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
+      : it.kind === 'upd' ? `${ucEsc(it.inst)}&nbsp;→ ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
     const sub = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : ver;
     const mk = `<span class="kb${si ? '' : ' nb'}">${si ? this._sym(it, 'ico') : ''}${this._badge(it.kind, it.busy)}</span>`;
     const nb = it.group && it.updates ? `<span class="nbadge" aria-label="${it.updates} Updates">${it.updates}</span>` : '';
     return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}${nb ? ' hasb' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}">
-      ${mk}<div class="tt"><div class="tn">${ucEsc(it.name)}</div><div class="tv ell">${sub}</div></div>${nb}
+      ${mk}<div class="tt"><div class="tn">${ucEsc(it.name)}</div><div class="tv">${sub}</div></div>${nb}
       <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
   }
 
@@ -499,7 +515,7 @@ class UpdateCard extends HTMLElement {
     const st = this._config.section_style;
     const col = st === 'farbig' ? (k === 'apps' ? '#C6E0B4' : '#9AC1E4') : ucColor(this._config.section_color, '#808080');
     return `<div class="sec ${k}${st === 'keine' ? ' keine' : ''}" style="--sc:${col}"><button class="sh" data-sec="${k}" aria-expanded="${open}"><span class="shn">${title}</span>${cnt}${ucChev(open)}</button>
-      ${open ? `<div class="grid" style="--cols:${this._cols()}">${list.map((i) => this._tile(i)).join('')}</div>` : ''}</div>`;
+      ${open ? `<div class="grid${this._stacked() ? ' stk' : ''}" style="--cols:${this._cols()}">${list.map((i) => this._tile(i)).join('')}</div>` : ''}</div>`;
   }
 
   _btn(k, label, icon) {
@@ -669,11 +685,35 @@ function ucPatchSafe(el, html) {
 const UC_LABELS = { entity: 'Update-Entität' };
 const UC_ENTITY_SCHEMA = [{ name: 'entity', selector: { entity: { domain: 'update' } } }];
 
+// Editor-Abgleich: wie ucMorph, hält aber Eingabewerte, Schalter und die eingebetteten HA-Auswahlfelder fest (kein Springen, Fokus bleibt)
+function ucMorphEd(a, b) {
+  const an = [...a.childNodes], bn = [...b.childNodes];
+  bn.forEach((y, i) => {
+    const x = an[i];
+    if (!x) { a.appendChild(y); return; }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { a.replaceChild(y, x); return; }
+    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+    for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    if (x.nodeName === 'INPUT') {
+      if (x.type === 'checkbox') x.checked = y.hasAttribute('checked');
+      else if (x !== x.getRootNode().activeElement && x.value !== (y.getAttribute('value') ?? '')) x.value = y.getAttribute('value') ?? '';
+      return;
+    }
+    if (x.classList.contains('haf')) return;   // HA-Auswahlfeld bleibt bestehen
+    ucMorphEd(x, y);
+  });
+  for (let i = an.length - 1; i >= bn.length; i--) an[i].remove();
+}
+
 class UpdateCardEditor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
     this._config = {}; this._hass = null; this._tab = 'cards'; this._fold = ''; this._open = -1; this._last = '';
+    this._grp = new Set(ucStore('update-card.editor.grp') || ['liste', 'karte']);   // offene Gruppen, je Gerät gemerkt
+    this._info = '';
+    this._wire();
   }
 
   setConfig(config) {
@@ -701,10 +741,19 @@ class UpdateCardEditor extends HTMLElement {
 
   get _c() { return ucMerge(UC_DEFAULTS, this._config); }
 
-  _chips(attr, current, options) {
-    return `<div class="chips">${options.map(([v, t]) => `<button ${attr} data-v="${ucEsc(v)}" class="${String(current) === String(v) ? 'sel' : ''}" aria-pressed="${String(current) === String(v)}">${t}</button>`).join('')}</div>`;
+  _chips(attr, current, options, wrap = false) {
+    return `<div class="chips${wrap ? ' wrap' : ''}">${options.map(([v, t]) => `<button ${attr} data-v="${ucEsc(v)}" class="${String(current) === String(v) ? 'sel' : ''}" aria-pressed="${String(current) === String(v)}">${t}</button>`).join('')}</div>`;
   }
   _switch(attr, on, label) { return `<label class="sw"><span>${label}</span><input type="checkbox" ${attr} ${on ? 'checked' : ''}><b></b></label>`; }
+  // Info-Knopf (i) mit Erklärung, die erst beim Antippen erscheint
+  _i(key) { return `<button class="info" data-info="${key}" aria-label="Erklärung" aria-expanded="${this._info === key}">i</button>`; }
+  _help(key, text) { return `<p class="help"${this._info === key ? '' : ' hidden'}>${text}</p>`; }   // immer im Aufbau, nur versteckt: nichts verschiebt sich
+
+  // Klappgruppe wie bei Shutter Plan: Titel, Zusammenfassung, Inhalt
+  _group(key, title, summary, body) {
+    const open = this._grp.has(key);
+    return `<div class="card grp"><button class="gh" data-grp="${key}" aria-expanded="${open}"><span><strong>${title}</strong><small>${ucEsc(summary)}</small></span>${ucChev(open)}</button>${open ? `<div class="gb">${body}</div>` : ''}</div>`;
+  }
 
   _symImg(name, style) {
     const st = style || this._c.icon_style;
@@ -753,59 +802,83 @@ class UpdateCardEditor extends HTMLElement {
         <button class="main" data-openrow="${i}" aria-expanded="${open}"><span class="mini">${this._symOf(e, nameOf(e))}</span><span class="ell">${ucEsc(nameOf(e))}<small>${ucEsc(e.entity || 'noch keine Entität')}</small></span>${ucChev(open)}</button></div>
         ${open ? `<div class="body"><div class="haf" data-i="${i}"></div>
           <em>Anzeigename</em><input type="text" data-name="${i}" value="${ucEsc(e.name || '')}" placeholder="Name aus Home Assistant">
-          <em>Marketplace-Nummer (optional, steht am Ende der Marketplace-Adresse)</em><input type="text" data-mid="${i}" value="${ucEsc(e.marketplace_id || '')}" placeholder="automatisch">
+          <em>Marketplace-Nummer ${this._i(`mid${i}`)}</em>${this._help(`mid${i}`, 'Optional. Die Nummer steht am Ende der Marketplace-Adresse des Eintrags. Ohne Angabe sucht die Karte sie selbst.')}<input type="text" data-mid="${i}" value="${ucEsc(e.marketplace_id || '')}" placeholder="automatisch">
           ${this._foldBox(`sym${i}`, 'Symbol', this._picker(i, e.icon), `<span class="mini">${this._symOf(e, nameOf(e))}</span>`)}
           <div class="acts"><button class="del" data-del="${i}">Eintrag entfernen</button></div></div>` : ''}</div>`;
     }).join('');
-    return `<div class="card pad"><em>GitHub-Benutzer für die automatische Liste</em><input type="text" data-cfg-text="owner" value="${ucEsc(this._config.owner || '')}" placeholder="z. B. dein GitHub-Name">
-      <p>Die Karte zeigt automatisch alle Marketplace-Updates dieses Benutzers; leer = alle mit GitHub-Link.</p>
+    const nAuto = this._autoRest().length;
+
+    const liste = `<em>GitHub-Benutzer ${this._i('owner')}</em>${this._help('owner', 'Die Karte zeigt automatisch alle Marketplace-Updates dieses GitHub-Benutzers. Leer = alle Einträge mit GitHub-Link.')}
+      <input type="text" data-cfg-text="owner" value="${ucEsc(this._config.owner || '')}" placeholder="z. B. dein GitHub-Name">
       ${this._switch('data-cfg-bool="auto"', c.auto, 'Automatische Liste verwenden')}
-      ${this._switch('data-cfg-bool="others"', c.others, 'Sammelkarte „Weitere Erweiterungen“ anzeigen')}
-      <p>Fasst alle Erweiterungen anderer GitHub-Benutzer zu einer Kachel mit Zähler zusammen; Tippen öffnet eine Übersicht zum Aktualisieren. Nur mit eingetragenem GitHub-Benutzer.</p>
-      ${c.others ? this._switch('data-cfg-bool="update_others"', c.update_others, 'Sammelkarte beim Aktualisieren der Karte mitnehmen') : ''}
-      ${this._switch('data-cfg-bool="refresh_repos"', c.refresh_repos, 'Beim Prüfen Repositories im Marketplace neu laden')}
-      <em>Marketplace-Adresse eines Eintrags (optional)</em><input type="text" data-cfg-text="marketplace_url" value="${ucEsc(this._config.marketplace_url || '')}" placeholder="/marketplace/repository/{id}">
-      <p>Beim Tippen auf eine Kachel (außer der Sammelkarte) wird diese Adresse geöffnet. Platzhalter: {id} (Marketplace-Nummer), {repo}, {owner}, {name}, {entity}. Ohne bekannte Nummer öffnet sich die Detailansicht der Entität.</p></div>
-      <div class="card pad"><em>Eigene Apps (optional): Sensor mit dem Status</em><input type="text" data-cfg-text="apps_sensor" value="${ucEsc(this._config.apps_sensor || '')}" placeholder="z. B. sensor.apps_update">
-      <em>Log öffnen über (optional)</em><input type="text" data-cfg-text="log_path" value="${ucEsc(this._config.log_path || '')}" placeholder="z. B. #apps-update-log">
-      <p>Mit Sensor zeigt die Karte deine Apps mit an und aktualisiert sie über den Server-Befehl apps_update_starten mit.</p></div>
+      <em>Eigene Einträge ${this._i('rows')}</em>${this._help('rows', 'Einträge bestimmen Reihenfolge, Namen und Symbole. Weitere Karten aus der automatischen Liste kommen zusätzlich dazu. Am Griff links verschieben, Antippen öffnet den Eintrag.')}
       <div class="list">${rows || '<p>Keine eigenen Einträge: die Karte zeigt die automatische Liste.</p>'}</div>
-      <button class="add" data-new>Karte hinzufügen</button>
-      <button class="add" data-find ${this._autoRest().length ? '' : 'disabled'}>Automatische Liste zum Sortieren übernehmen</button>
-      <p>Einträge bestimmen Reihenfolge, Namen und Symbole; weitere Karten kommen zusätzlich zur automatischen Liste dazu.</p>`;
+      <div class="acts two"><button data-new>Karte hinzufügen</button><button data-find ${nAuto ? '' : 'disabled'}>Automatische Liste übernehmen${nAuto ? ` (${nAuto})` : ''}</button></div>`;
+
+    const weitere = `<em>Sammelkarte ${this._i('others')}</em>${this._help('others', 'Fasst alle Erweiterungen anderer GitHub-Benutzer zu einer Kachel mit Zähler zusammen. Tippen öffnet eine Übersicht zum einzelnen oder gemeinsamen Aktualisieren. Wirkt nur mit eingetragenem GitHub-Benutzer.')}
+      ${this._switch('data-cfg-bool="others"', c.others, 'Sammelkarte „Weitere Erweiterungen“ anzeigen')}
+      ${c.others ? this._switch('data-cfg-bool="update_others"', c.update_others, 'Beim Aktualisieren der Karte mitnehmen') : ''}`;
+
+    const mp = `${this._switch('data-cfg-bool="refresh_repos"', c.refresh_repos, 'Beim Prüfen Repositories im Marketplace neu laden')}
+      <em>Adresse beim Antippen ${this._i('url')}</em>${this._help('url', 'Beim Tippen auf eine Kachel (außer der Sammelkarte) wird diese Adresse geöffnet. Platzhalter: {id} (Marketplace-Nummer), {repo}, {owner}, {name}, {entity}. Ohne bekannte Nummer öffnet sich die Detailansicht der Entität.')}
+      <input type="text" data-cfg-text="marketplace_url" value="${ucEsc(this._config.marketplace_url || '')}" placeholder="/marketplace/repository/{id}">`;
+
+    const apps = `<em>Sensor mit dem Status ${this._i('apps')}</em>${this._help('apps', 'Optional. Mit Sensor zeigt die Karte deine Apps mit an und aktualisiert sie über den Server-Befehl apps_update_starten mit.')}
+      <input type="text" data-cfg-text="apps_sensor" value="${ucEsc(this._config.apps_sensor || '')}" placeholder="z. B. sensor.apps_update">
+      <em>Log öffnen über (optional)</em><input type="text" data-cfg-text="log_path" value="${ucEsc(this._config.log_path || '')}" placeholder="z. B. #apps-update-log">`;
+
+    const owner = String(this._config.owner || '').trim();
+    return this._group('liste', 'Liste', `${c.auto ? (owner ? `automatisch: ${owner}` : 'automatisch: alle') : 'nur eigene Einträge'}${list.length ? `, ${list.length} eigene` : ''}`, liste) +
+      this._group('weitere', 'Weitere Erweiterungen', !c.others ? 'aus' : !owner ? 'an (wirkt erst mit GitHub-Benutzer)' : c.update_others ? 'an, wird mitaktualisiert' : 'an', weitere) +
+      this._group('mp', 'Marketplace', c.refresh_repos ? 'beim Prüfen neu laden' : 'nur Entitäten prüfen', mp) +
+      this._group('apps', 'Eigene Apps', this._config.apps_sensor ? this._config.apps_sensor : 'aus', apps);
   }
 
   _tabView() {
     const c = this._c;
-    return `<div class="card pad"><em>Titel</em><input type="text" data-cfg-text="name" value="${ucEsc(this._config.name ?? '')}" placeholder="ohne Titel">
-      <em>Kacheln je Zeile</em>${this._chips('data-cfg="columns" data-n', c.columns, [1, 2, 3, 4, 5, 6].map((n) => [n, String(n)]))}
-      <p>Auf schmalen Bildschirmen werden es automatisch weniger, damit nichts abgeschnitten wird.</p>
-      ${this._switch('data-cfg-bool="show_icons"', c.show_icons, 'Symbole anzeigen')}
-      ${c.show_icons ? `<em>Symbolstil</em><div class="styles">${UC_STYLES.map(([v, t]) => `<button data-cfg="icon_style" data-v="${v}" class="${c.icon_style === v ? 'sel' : ''}">${this._symImg('smart-home', v)}<span>${t}</span></button>`).join('')}</div>` : ''}
-      ${this._colorPicker(c.accent_color)}
+    const styleName = (UC_STYLES.find(([v]) => v === c.icon_style) || [0, c.icon_style])[1];
+    const karte = `<em>Titel</em><input type="text" data-cfg-text="name" value="${ucEsc(this._config.name ?? '')}" placeholder="ohne Titel">
+      <em>Kacheln je Zeile ${this._i('cols')}</em>${this._help('cols', 'Ab etwa vier Kacheln je Zeile (am Handy schon ab drei) steht das Symbol über dem Namen, damit Name und Version ganz lesbar bleiben. Nur wenn die Kacheln zu schmal würden, zeigt die Karte automatisch weniger.')}
+      ${this._chips('data-cfg="columns" data-n', c.columns, [1, 2, 3, 4, 5, 6].map((n) => [n, String(n)]))}`;
+    const sym = `${this._switch('data-cfg-bool="show_icons"', c.show_icons, 'Symbole anzeigen')}
+      ${c.show_icons ? `<em>Symbolstil</em><div class="styles">${UC_STYLES.map(([v, t]) => `<button data-cfg="icon_style" data-v="${v}" class="${c.icon_style === v ? 'sel' : ''}">${this._symImg('smart-home', v)}<span>${t}</span></button>`).join('')}</div>` : ''}`;
+    const farben = `${this._colorPicker(c.accent_color)}
       <em>Hinterlegung der Bereiche</em>${this._chips('data-cfg="section_style"', c.section_style, [['keine', 'Keine'], ['einheitlich', 'Einheitlich'], ['farbig', 'Je Bereich verschieden']])}
-      ${c.section_style === 'einheitlich' ? this._colorPicker(c.section_color, 'section_color', 'seccolor', 'Farbe der Hinterlegung', '#808080') : ''}</div>
-      <div class="card pad"><em>Knöpfe</em>${UC_BUTTONS.map(([k, l]) => this._switch(`data-btn="${k}"`, c.buttons.includes(k), l)).join('')}
-      <p>Neustart-Knöpfe fragen vor dem Auslösen noch einmal nach.</p></div>`;
+      ${c.section_style === 'einheitlich' ? this._colorPicker(c.section_color, 'section_color', 'seccolor', 'Farbe der Hinterlegung', '#808080') : ''}`;
+    const knoepfe = `${UC_BUTTONS.map(([k, l]) => this._switch(`data-btn="${k}"`, c.buttons.includes(k), l)).join('')}
+      <p>Neustart-Knöpfe fragen vor dem Auslösen noch einmal nach.</p>`;
+    const sec = { keine: 'keine Hinterlegung', einheitlich: 'Bereiche einheitlich', farbig: 'Bereiche verschieden' }[c.section_style] || '';
+    return this._group('karte', 'Karte', `${c.columns} ${c.columns === 1 ? 'Kachel' : 'Kacheln'} je Zeile${this._config.name ? `, „${this._config.name}“` : ''}`, karte) +
+      this._group('sym', 'Symbole', c.show_icons ? styleName : 'aus', sym) +
+      this._group('farben', 'Farben', sec, farben) +
+      this._group('knoepfe', 'Knöpfe', `${c.buttons.length} von ${UC_BUTTONS.length} sichtbar`, knoepfe);
   }
 
   _render() {
     if (!this._hass) return;
     const tabs = [['cards', 'Karten'], ['view', 'Anzeige']];
     const body = this._tab === 'cards' ? this._tabCards() : this._tabView();
-    this.shadowRoot.innerHTML = `<style>${UC_EDIT_CSS}:host{--acc:${ucColor(this._c.accent_color)}}</style><div class="tabs">${tabs.map(([k, t]) => `<button data-tab="${k}" class="${this._tab === k ? 'sel' : ''}">${t}</button>`).join('')}</div>
-      ${body}<div class="foot"><a href="https://github.com/LinnFidelius/update-card/issues/new/choose" target="_blank" rel="noopener">Fehler melden oder Wunsch äußern</a><span>Update Card ${UC_VERSION}</span></div>`;
+    const html = `<style>${UC_EDIT_CSS}:host{--acc:${ucColor(this._c.accent_color)}}</style><div class="tabs">${tabs.map(([k, t]) => `<button data-tab="${k}" class="${this._tab === k ? 'sel' : ''}">${t}</button>`).join('')}</div>
+      <div class="tabbody" data-tabbody="${this._tab}">${body}</div><div class="foot"><a href="https://github.com/LinnFidelius/update-card/issues/new/choose" target="_blank" rel="noopener">Fehler melden oder Wunsch äußern</a><span>Update Card ${UC_VERSION}</span></div>`;
+    // Abgleich statt Neuaufbau: Scrollposition, Fokus und geladene Bilder bleiben
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    ucMorphEd(this.shadowRoot, t.content);
     this.shadowRoot.querySelectorAll('.haf').forEach((el) => {
       const i = Number(el.dataset.i), e = this._entities()[i] || {};
-      const f = document.createElement('ha-form');
+      let f = el.querySelector('ha-form');
+      if (!f || f._i !== i) {
+        el.textContent = '';
+        f = document.createElement('ha-form');
+        f._i = i;
+        f.schema = UC_ENTITY_SCHEMA;
+        f.computeLabel = (s) => UC_LABELS[s.name] || s.name;
+        f.addEventListener('value-changed', (ev) => { ev.stopPropagation(); this._entSet(f._i, 'entity', ev.detail.value?.entity, false); });
+        el.appendChild(f);
+      }
       f.hass = this._hass;
-      f.schema = UC_ENTITY_SCHEMA;
-      f.computeLabel = (s) => UC_LABELS[s.name] || s.name;
-      f.data = { entity: e.entity || '' };
-      f.addEventListener('value-changed', (ev) => { ev.stopPropagation(); this._entSet(i, 'entity', ev.detail.value?.entity, false); });
-      el.appendChild(f);
+      if ((f.data?.entity || '') !== (e.entity || '')) f.data = { entity: e.entity || '' };
     });
-    this._bind();
   }
 
   // ---------- Ändern ----------
@@ -821,27 +894,31 @@ class UpdateCardEditor extends HTMLElement {
     this._fire(); if (render) this._render();
   }
 
-  _bind() {
-    const q = (sel, ev, fn) => this.shadowRoot.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));
-    q('[data-tab]', 'click', (el) => { this._tab = el.dataset.tab; this._fold = ''; this._render(); });
-    q('[data-fold]', 'click', (el) => { this._fold = this._fold === el.dataset.fold ? '' : el.dataset.fold; this._render(); });
-    q('[data-cfg]', 'click', (el) => this._setPath(el.dataset.cfg, el.hasAttribute('data-n') ? Number(el.dataset.v) : el.dataset.v));
-    q('[data-cfg-text]', 'change', (el) => this._setPath(el.dataset.cfgText, el.value.trim()));
-    q('[data-cfg-bool]', 'change', (el) => this._setPath(el.dataset.cfgBool, el.checked));
-    q('[data-btn]', 'change', () => this._setPath('buttons', UC_BUTTONS.map(([k]) => k).filter((k) => this.shadowRoot.querySelector(`[data-btn="${k}"]`).checked)));
-    q('[data-color]', 'click', (el) => this._setPath(el.dataset.ck, el.dataset.color));
-    q('[data-hue]', 'input', (el) => { const c = ucHue(el.value * 3.6), box = el.closest('.foldin'); box.querySelector('.hex s').style.background = c; box.querySelector('[data-hex]').value = c; });
-    q('[data-hue]', 'change', (el) => this._setPath(el.dataset.ck, ucHue(el.value * 3.6)));
-    q('[data-hex]', 'change', (el) => { const v = el.value.trim().replace(/^#?/, '#').toUpperCase(); if (ucColor(v, '') === v) this._setPath(el.dataset.ck, v); else el.value = ucColor(this._c[el.dataset.ck], el.dataset.def); });
-    q('[data-openrow]', 'click', (el) => { const i = Number(el.dataset.openrow); this._open = this._open === i ? -1 : i; this._fold = ''; this._render(); });
-    q('[data-mid]', 'change', (el) => this._entSet(Number(el.dataset.mid), 'marketplace_id', el.value.trim().replace(/\D/g, ''), false));
-    q('[data-name]', 'change', (el) => this._entSet(Number(el.dataset.name), 'name', el.value.trim()));
-    q('[data-pick]', 'click', (el) => this._entSet(Number(el.dataset.pick), 'icon', el.dataset.v));
-    q('[data-pick-text]', 'change', (el) => this._entSet(Number(el.dataset.pickText), 'icon', el.value.trim()));
-    q('[data-del]', 'click', (el) => { const l = this._entities(); l.splice(Number(el.dataset.del), 1); this._config = { ...this._config, entities: l }; this._open = -1; this._fire(); this._render(); });
-    q('[data-new]', 'click', () => { const l = [...this._entities(), {}]; this._config = { ...this._config, entities: l }; this._open = l.length - 1; this._fire(); this._render(); });
-    q('[data-find]', 'click', () => this._findAll());
-    q('.grip', 'pointerdown', (el, e) => this._drag(el, e));
+  // Ereignisse einmal am Schatten-Wurzelknoten (bleibt beim Abgleich gültig)
+  _wire() {
+    const r = this.shadowRoot;
+    const on = (ev, sel, fn) => r.addEventListener(ev, (e) => { const el = e.target.closest?.(sel); if (el && r.contains(el)) fn(el, e); });
+    on('click', '[data-tab]', (el) => { this._tab = el.dataset.tab; this._fold = ''; this._info = ''; this._render(); });
+    on('click', '[data-grp]', (el) => { const k = el.dataset.grp; if (this._grp.has(k)) this._grp.delete(k); else this._grp.add(k); ucStore('update-card.editor.grp', [...this._grp]); this._render(); });
+    on('click', '[data-info]', (el, e) => { e.preventDefault(); this._info = this._info === el.dataset.info ? '' : el.dataset.info; this._render(); });
+    on('click', '[data-fold]', (el) => { this._fold = this._fold === el.dataset.fold ? '' : el.dataset.fold; this._render(); });
+    on('click', '[data-cfg]', (el) => this._setPath(el.dataset.cfg, el.hasAttribute('data-n') ? Number(el.dataset.v) : el.dataset.v));
+    on('change', '[data-cfg-text]', (el) => this._setPath(el.dataset.cfgText, el.value.trim()));
+    on('change', '[data-cfg-bool]', (el) => this._setPath(el.dataset.cfgBool, el.checked));
+    on('change', '[data-btn]', () => this._setPath('buttons', UC_BUTTONS.map(([k]) => k).filter((k) => r.querySelector(`[data-btn="${k}"]`).checked)));
+    on('click', '[data-color]', (el) => this._setPath(el.dataset.ck, el.dataset.color));
+    on('input', '[data-hue]', (el) => { const c = ucHue(el.value * 3.6), box = el.closest('.foldin'); box.querySelector('.hex s').style.background = c; box.querySelector('[data-hex]').value = c; });
+    on('change', '[data-hue]', (el) => this._setPath(el.dataset.ck, ucHue(el.value * 3.6)));
+    on('change', '[data-hex]', (el) => { const v = el.value.trim().replace(/^#?/, '#').toUpperCase(); if (ucColor(v, '') === v) this._setPath(el.dataset.ck, v); else el.value = ucColor(this._c[el.dataset.ck], el.dataset.def); });
+    on('click', '[data-openrow]', (el) => { const i = Number(el.dataset.openrow); this._open = this._open === i ? -1 : i; this._fold = ''; this._render(); });
+    on('change', '[data-mid]', (el) => this._entSet(Number(el.dataset.mid), 'marketplace_id', el.value.trim().replace(/\D/g, ''), false));
+    on('change', '[data-name]', (el) => this._entSet(Number(el.dataset.name), 'name', el.value.trim()));
+    on('click', '[data-pick]', (el) => this._entSet(Number(el.dataset.pick), 'icon', el.dataset.v));
+    on('change', '[data-pick-text]', (el) => this._entSet(Number(el.dataset.pickText), 'icon', el.value.trim()));
+    on('click', '[data-del]', (el) => { const l = this._entities(); l.splice(Number(el.dataset.del), 1); this._config = { ...this._config, entities: l }; this._open = -1; this._fire(); this._render(); });
+    on('click', '[data-new]', () => { const l = [...this._entities(), {}]; this._config = { ...this._config, entities: l }; this._open = l.length - 1; this._fire(); this._render(); });
+    on('click', '[data-find]', () => this._findAll());
+    on('pointerdown', '.grip', (el, e) => this._drag(el, e));
   }
 
   // Automatisch gefundene Karten, die noch nicht als eigener Eintrag vorhanden sind
@@ -875,6 +952,7 @@ class UpdateCardEditor extends HTMLElement {
     };
     const end = () => {
       grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
+      row.classList.remove('drag');
       const old = this._entities();
       this._config = { ...this._config, entities: [...list.children].map((el) => old[Number(el.dataset.row)]) };
       this._open = -1; this._fire(); this._render();

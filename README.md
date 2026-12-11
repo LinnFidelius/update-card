@@ -29,7 +29,7 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 - Symbole aus den [Smart-Home-Icons](https://github.com/LinnFidelius/smart-home-icons) (ab 1.6.0), passend zum Namen automatisch gewählt, Stil wählbar (3D, 2D, Icon, Linie) oder abschaltbar; ohne die Smart-Home-Icons erscheint ein einfaches Symbol aus Home Assistant
 - Kachelzahl je Zeile einstellbar (1 bis 6), auf schmalen Bildschirmen automatisch weniger; Namen werden umbrochen statt abgeschnitten
 - Heller und dunkler Modus, ruhige Darstellung ohne springende Elemente
-- Grafischer Editor mit Reitern (Karten, Anzeige), Farbauswahl aus der Palette und Entitätssuche von Home Assistant
+- Grafischer Editor mit Reitern (Karten, Anzeige) und aufklappbaren Gruppen mit Zusammenfassung, Erklärungen hinter (i), Farbauswahl aus der Palette und Entitätssuche von Home Assistant
 
 ## Installation über den Marketplace
 
@@ -75,7 +75,7 @@ entities:
 | `update_others` | `false` | Übrige Erweiterungen beim Aktualisieren mitnehmen |
 | `refresh_repos` | `true` | „Neu prüfen“ lädt zuerst jedes Repository im Marketplace neu (wie „Informationen aktualisieren“), danach die Update-Entität; sonst nur die Entitäten |
 | `marketplace_url` | `/marketplace/repository/{id}` | Adresse, die beim Tippen auf eine Kachel geöffnet wird; Platzhalter `{id}` (Marketplace-Nummer), `{repo}`, `{owner}`, `{name}`, `{entity}`. Ohne bekannte Nummer öffnet sich die Detailansicht der Entität |
-| `columns` | `3` | Kacheln je Zeile (1 bis 6). Auf schmalen Bildschirmen automatisch weniger |
+| `columns` | `3` | Kacheln je Zeile (1 bis 6). Schmale Kacheln zeigen das Symbol über dem Namen; nur wenn eine Kachel zu schmal würde, automatisch weniger |
 | `section_style` | `keine` | Hinterlegung der Bereiche: `keine` (schlichte Überschriften), `einheitlich` (eine dezente Farbe) oder `farbig` (je Bereich eine andere) |
 | `section_color` | `#808080` | Farbe der einheitlichen Hinterlegung; im Editor aus der Palette wählbar |
 | `show_icons` | `true` | Symbole anzeigen |
