@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.6.0';
+const UC_VERSION = '1.6.1';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -161,6 +161,9 @@ const UC_DLG_CSS = `
   .fold span { flex:1; }
   .leer { opacity:.6; padding:14px 0; text-align:center; }
   .ft { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; padding:10px 12px 14px; border-top:1px solid var(--divider-color, #ddd); }
+  /* Abstand zur Navigationsleiste des Handys, sonst sind die Knöpfe unten nicht antippbar */
+  @media (max-width:600px) { .ft { padding-bottom:calc(14px + var(--safe-area-inset-bottom, var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))); } }
+  .er { margin:0 12px 8px; font-size:12px; line-height:1.35; padding:6px 10px; border-radius:8px; border-left:3px solid #FF5B5B; background:color-mix(in srgb, #FF5B5B 14%, transparent); overflow-wrap:anywhere; flex:none; }
 `;
 
 // ---------- Karte ----------
@@ -223,6 +226,7 @@ const UC_CSS = `
   .pb { position:absolute; left:0; right:0; bottom:0; height:3px; }
   .pb i { display:block; height:100%; background:var(--acc); width:0; transition:width .4s; }
   .rs { font-size:12px; line-height:1.35; padding:6px 10px; border-radius:8px; border-left:3px solid var(--acc, var(--primary-color)); background:color-mix(in srgb, var(--acc, var(--primary-color)) 14%, transparent); color:var(--primary-text-color); }
+  .rs.er { border-left-color:#FF5B5B; background:color-mix(in srgb, #FF5B5B 14%, transparent); overflow-wrap:anywhere; margin-bottom:6px; }
   .st { display:flex; justify-content:space-between; gap:8px; min-height:16px; font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
   .bar { height:6px; border-radius:3px; background:var(--divider-color); margin:4px 0 10px; overflow:hidden; }
   .bar i { display:block; height:100%; width:0; background:color-mix(in srgb, var(--acc) 80%, transparent); transition:width .6s; }
@@ -293,7 +297,7 @@ class UpdateCard extends HTMLElement {
   set hass(h) {
     const first = !this._hass;
     this._hass = h;
-    if (first) { this._render(); return; }
+    if (first) { this._render(); setTimeout(() => this._resume(), 1500); return; }
     if (this._raf) return;
     this._raf = requestAnimationFrame(() => { this._raf = 0; this._render(); });
   }
@@ -386,14 +390,36 @@ class UpdateCard extends HTMLElement {
 
   _others() { return this._items().find((i) => i.group); }
 
+  // Ein Update installieren; liefert '' bei Erfolg, sonst den Grund. Bricht nur die Verbindung ab
+  // (z. B. Handy gesperrt), wird auf sie gewartet und bei Bedarf einmal neu gestartet.
+  async _inst(id) {
+    const st = () => this._hass?.states?.[id];
+    let why = '';
+    for (let i = 0; i < 2; i++) {
+      try { await this._hass.callService('update', 'install', { entity_id: id }); return ''; } catch (e) {
+        why = e?.message || (e === 3 ? 'Verbindung unterbrochen' : String(e ?? 'unbekannter Fehler'));
+        if (e !== 3 && this._hass?.connected !== false) return why;
+      }
+      for (let n = 0; n < 100; n++) {
+        await UC_SLEEP(this._pollMs);
+        if (this._hass?.connected !== false && !st()?.attributes?.in_progress) break;
+      }
+      if (st()?.state === 'off') return '';
+    }
+    return why;
+  }
+  _failed(id, why) { this._errs = [...(this._errs || []), `${this._hass?.states?.[id]?.attributes?.friendly_name || id}: ${why}`]; }
+  _errHtml(cls) { return this._errs?.length ? `<div class="${cls}" role="status">Nicht aktualisiert:<br>${this._errs.map(ucEsc).join('<br>')}</div>` : ''; }
+
   // Installieren aus dem Pop-up: einzeln oder alle nacheinander
   async _dlgInstall(ids) {
     if (this._dbusy || this._run.busy || !ids.length) return;
-    this._dbusy = true; this._dmsg = '';
+    this._dbusy = true; this._dmsg = ''; this._errs = [];
     let ok = 0, err = 0;
     for (const id of ids) {
       this._dcur = id; this._dlgRender();
-      try { await this._hass.callService('update', 'install', { entity_id: id }); ok++; } catch (e) { err++; }
+      const why = await this._inst(id);
+      if (why) { err++; this._failed(id, why); } else ok++;
     }
     this._dcur = ''; this._dbusy = false;
     if (ok) this._markRestart();
@@ -418,6 +444,7 @@ class UpdateCard extends HTMLElement {
     ucPatchSafe(this._dlgBd, `<div class="pn" role="dialog" aria-label="Weitere Erweiterungen">
       <div class="hd"><div class="tt"><b>Weitere Erweiterungen</b><span>${upd.length ? `${upd.length} ${upd.length === 1 ? 'Update' : 'Updates'} verfügbar` : 'Alles aktuell'}${this._dmsg ? ` · ${ucEsc(this._dmsg)}` : ''}</span></div>
         <button class="x" data-dx aria-label="Schließen"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+      ${this._errHtml('er')}
       <div class="ls">${upd.length ? upd.map((i) => this._dlgRow(i, true)).join('') : '<div class="leer">Keine Updates verfügbar.</div>'}
         ${cur.length ? `<button class="fold" data-dcur aria-expanded="${open}"><span>Aktuell (${cur.length})</span>${ucChev(open)}</button>${open ? cur.map((i) => this._dlgRow(i, false)).join('') : ''}` : ''}</div>
       <div class="ft">${upd.length > 1 ? `<button class="b main" data-dall ${locked ? 'disabled' : ''}><span>Alle aktualisieren (${upd.length})</span></button>` : ''}<button class="b" data-dall-mp><span>Marketplace öffnen</span></button></div></div>`);
@@ -564,6 +591,7 @@ class UpdateCard extends HTMLElement {
       ${!items.length ? '<div class="leer">Keine Update-Entitäten gefunden.</div>' : this._fold.all ? '' : this._sections(items)}
       ${this._fold.all && !r.busy ? '' : `<div class="st"><span class="ell">${r.busy ? ucEsc(r.msg) : ''}</span><span>${r.busy && r.total ? `${r.done} / ${r.total}` : ''}</span></div>
       <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>`}
+      ${this._errHtml('rs er')}
       ${this._needsRestart() ? '<div class="rs" role="status">Neustart von Home Assistant ausstehend</div>' : ''}
       <div class="bt${(this._w || this.clientWidth || 400) < 560 ? ' nar' : ''}">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
     this._box.style.setProperty('--acc', ucColor(c.accent_color));
@@ -573,7 +601,7 @@ class UpdateCard extends HTMLElement {
   _set(p) { Object.assign(this._run, p); this._render(); }
 
   _press(k) {
-    if (this._run.busy) return;
+    if (this._run.busy || (this._dbusy && k !== 'log')) return;
     if (k === 'log') {
       window.history.pushState(null, '', c_path(this._config.log_path));
       window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
@@ -627,22 +655,54 @@ class UpdateCard extends HTMLElement {
     this._set({ msg: `Geprüft um ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` });
   }
 
+  // Offene Updates eines Laufs je Gerät merken: Wird die Seite mittendrin neu geladen, macht die Karte beim nächsten Anzeigen weiter
+  // (höchstens 15 min lang; ein Neustart von Home Assistant wird dabei nicht nachgeholt)
+  _queue(ids) { ucStore('update-card.queue', ids.length ? { t: Date.now(), ids } : null); }
+  async _resume() {
+    const q = ucStore('update-card.queue');
+    if (!q || UpdateCard._active) return;
+    this._queue([]);
+    if (!Array.isArray(q.ids) || !(Date.now() - q.t < 900000)) return;
+    const st = (id) => this._hass?.states?.[id];
+    const todo = q.ids.filter((id) => st(id)?.state === 'on').map((entity) => ({ entity, name: st(entity).attributes?.friendly_name || entity }));
+    if (!todo.length) return;
+    this._errs = [];
+    this._set({ busy: true, key: 'update', total: todo.length, done: 0, msg: '', cur: '', pct: null });
+    const { ok, err } = await this._installList(todo);
+    this._set({ busy: false, cur: '', pct: null, msg: err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert (fortgesetzt)` });
+  }
+
+  // Updates nacheinander installieren
+  async _installList(todo) {
+    let ok = 0, err = 0;
+    UpdateCard._active = true;
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        const it = todo[i];
+        this._queue(todo.slice(i).map((x) => x.entity));
+        this._set({ cur: it.entity, msg: `Installiere ${it.name} …` });
+        // läuft dieses Update bereits (z. B. vor dem Neuladen gestartet), nur abwarten
+        for (let n = 0; n < 100 && this._hass.states[it.entity]?.attributes?.in_progress; n++) await UC_SLEEP(this._pollMs);
+        const why = this._hass.states[it.entity]?.state === 'off' ? '' : await this._inst(it.entity);
+        if (why) { err++; this._failed(it.entity, why); } else ok++;
+        this._set({ done: ok + err });
+      }
+    } finally { UpdateCard._active = false; this._queue([]); }
+    if (ok) this._markRestart();
+    return { ok, err };
+  }
+
   // Marketplace-Karten nacheinander installieren, danach die eigenen Apps (falls ein Apps-Sensor eingestellt ist)
   async _install() {
+    this._errs = [];
     const all = this._items().filter((i) => i.kind === 'upd');
     // Sammeleintrag nur mit, wenn „Weitere Erweiterungen mitaktualisieren“ aktiv ist
     const todo = all.flatMap((i) => (i.app ? [] : i.group ? (this._config.update_others ? i.updIds.map((entity) => ({ entity, name: this._hass.states[entity]?.attributes?.friendly_name || entity })) : []) : [i]));
     const apps = all.filter((i) => i.app);
     if (!all.length) { this._set({ msg: 'Alles aktuell' }); return { ok: 0, err: 0 }; }
-    if (!todo.length && !apps.length) { this._set({ msg: 'Nur weitere Erweiterungen verfügbar (werden hier nicht installiert)' }); return { ok: 0, err: 0 }; }
+    if (!todo.length && !apps.length) { this._set({ msg: 'Nur weitere Erweiterungen verfügbar (Mitnehmen ist im Editor aus)' }); return { ok: 0, err: 0 }; }
     this._set({ total: todo.length + (apps.length ? 1 : 0), done: 0 });
-    let ok = 0, err = 0;
-    for (const it of todo) {
-      this._set({ cur: it.entity, msg: `Installiere ${it.name} …` });
-      try { await this._hass.callService('update', 'install', { entity_id: it.entity }); ok++; } catch (e) { err++; }
-      this._set({ done: ok + err });
-    }
-    if (todo.length && ok) this._markRestart();
+    let { ok, err } = await this._installList(todo);
     let txt = err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert`;
     if (apps.length) {
       this._set({ cur: '', msg: 'Apps werden aktualisiert …' });
