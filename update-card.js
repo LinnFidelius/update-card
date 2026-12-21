@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.6.3';
+const UC_VERSION = '1.7.0';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -179,6 +179,7 @@ const UC_CSS = `
   .kopf .kb, .kopf .kb img, .kopf .kb .ln { width:44px; height:44px; }
   .kb img, .kb .ln { width:48px; height:48px; object-fit:contain; display:flex; align-items:center; justify-content:center; }
   .kb .ln ha-icon { --mdc-icon-size:30px; }
+  .t.grp .ln { color:#9AC1E4; } .t.grp .ln ha-icon { --mdc-icon-size:36px; }
   /* Status als dezenter Streifen am linken Rand (nur wenn nicht aktuell) */
   .t::before, .kopf::before { content:""; position:absolute; left:0; top:10px; bottom:10px; width:4px; border-radius:0 3px 3px 0; background:var(--s, transparent); }
   .kopf { position:relative; }
@@ -250,6 +251,24 @@ const UC_CSS = `
   .b ha-icon { --mdc-icon-size:18px; flex:none; }
   .leer { opacity:.6; padding:12px 0; text-align:center; grid-column:1 / -1; }
 `;
+
+// Ablauf, den Home Assistant selbst abarbeitet: läuft weiter, auch wenn die App im Hintergrund oder geschlossen ist
+const ucScript = ({ ids, sensor, cmd, restart }) => {
+  const q = (v) => `'${String(v).replace(/[^\w.]/g, '')}'`;
+  const tpl = (t) => ({ condition: 'template', value_template: `{{ ${t} }}` });
+  const seq = ids.map((id) => ({ if: [tpl(`is_state(${q(id)}, 'on')`)], then: [{ action: 'update.install', target: { entity_id: id }, continue_on_error: true }] }));
+  const read = { action: 'homeassistant.update_entity', target: { entity_id: sensor }, continue_on_error: true };
+  if (sensor) {
+    seq.push({ action: `shell_command.${cmd}`, continue_on_error: true }, { delay: 5 }, read,
+      { repeat: { while: [tpl(`is_state_attr(${q(sensor)}, 'running', true) and repeat.index < 360`)], sequence: [{ delay: 5 }, read] } });
+  }
+  if (restart) {
+    // Neustart nur, wenn alles geklappt hat
+    const ok = [...ids.map((id) => `not is_state(${q(id)}, 'on')`), ...(sensor ? [`(state_attr(${q(sensor)}, 'apps') or []) | selectattr('state', 'eq', 'update') | list | count == 0`] : [])];
+    seq.push({ delay: 3 }, { if: ok.map(tpl), then: [{ action: 'homeassistant.restart' }] });
+  }
+  return seq;
+};
 
 const UC_SLEEP = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -432,9 +451,16 @@ class UpdateCard extends HTMLElement {
 
   // Installieren aus dem Pop-up: einzeln oder alle nacheinander
   async _dlgInstall(ids) {
-    if (this._dbusy || this._run.busy || !ids.length) return;
+    if (this._dbusy || this._run.busy || UpdateCard._active || !ids.length) return;
     this._dbusy = true; this._dmsg = ''; this._errs = [];
     let ok = 0, err = 0;
+    if (ids.length > 1) {
+      this._dlgRender();
+      UpdateCard._active = true;
+      try { await this._server(ids, false, false); } finally { UpdateCard._active = false; this._queue([]); this._set({ cur: '', msg: '', pct: null }); }
+      const open = this._openIds(ids);
+      ok = ids.length - open.length; ids = open;
+    }
     for (const id of ids) {
       this._dcur = id; this._dlgRender();
       const why = await this._inst(id);
@@ -510,7 +536,7 @@ class UpdateCard extends HTMLElement {
       const rest = ucAuto(h.states, '').filter((id) => !own.has(id)).map((entity) => mk({ entity }));
       if (rest.length) {
         const upd = rest.filter((i) => i.kind === 'upd');
-        out.push({ entity: UC_OTHERS, group: true, icon: null, kind: upd.length ? 'upd' : 'ok', busy: rest.some((i) => i.busy), pct: null, name: 'Weitere Erweiterungen', key: 'weitere', count: rest.length, updates: upd.length, ids: rest.map((i) => i.entity), updIds: upd.map((i) => i.entity), list: rest, sec: 'mp' });
+        out.push({ entity: UC_OTHERS, group: true, icon: 'mdi:home-assistant', kind: upd.length ? 'upd' : 'ok', busy: rest.some((i) => i.busy), pct: null, name: 'Weitere Erweiterungen', key: 'weitere', count: rest.length, updates: upd.length, ids: rest.map((i) => i.entity), updIds: upd.map((i) => i.entity), list: rest, sec: 'mp' });
       }
     }
     const ap = this._apps();
@@ -557,7 +583,7 @@ class UpdateCard extends HTMLElement {
     const mk = si ? `<span class="kb">${this._sym(it, 'ico')}</span>` : '';
     const over = this._over?.[it.entity] || 0;
     const nb = it.group && it.updates ? `<span class="nbadge" aria-label="${it.updates} Updates">${it.updates}</span>` : '';
-    return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}${nb ? ' hasb' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}" style="${this._stripe(it.kind, it.busy)}">
+    return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}${nb ? ' hasb' : ''}${it.group ? ' grp' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}" style="${this._stripe(it.kind, it.busy)}">
       ${mk}<div class="tt"><div class="tn${over ? ' lang' : ''}"${over ? ` style="--mx:-${over}px;--md:${Math.round(6 + over / 10)}s"` : ''}><span>${ucEsc(it.name)}</span></div><div class="tv">${sub}</div></div>${nb}
       <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
   }
@@ -659,7 +685,7 @@ class UpdateCard extends HTMLElement {
     try {
       if (k === 'check') await this._check();
       else if (k === 'update') await this._install();
-      else if (k === 'update_restart') { const res = await this._install(); if (!res.err) await this._restart(); }
+      else if (k === 'update_restart') { const res = await this._install(true); if (!res.err && !res.restarted) await this._restart(); }
       else if (k === 'restart') await this._restart();
     } catch (e) {
       this._set({ msg: `Fehler: ${e?.message || e}` });
@@ -692,27 +718,89 @@ class UpdateCard extends HTMLElement {
 
   // Offene Updates eines Laufs je Gerät merken: Wird die Seite mittendrin neu geladen, macht die Karte beim nächsten Anzeigen weiter
   // (höchstens 60 min lang; ein Neustart von Home Assistant wird dabei nicht nachgeholt)
-  _queue(ids, apps = false) { ucStore('update-card.queue', ids.length || apps ? { t: Date.now(), ids, apps } : null); }
+  _queue(ids, apps = false, more = {}) { ucStore('update-card.queue', ids.length || apps ? { t: Date.now(), ids, apps, ...more } : null); }
+
+  // Den ganzen Ablauf an Home Assistant übergeben und nur noch zusehen. Kehrt zurück, sobald er beendet ist
+  // (oder gar nicht möglich war, z. B. ohne Adminrechte); was dann noch offen ist, übernimmt die Karte selbst.
+  async _server(ids, apps, restart) {
+    const h = this._live();
+    if (!h?.user?.is_admin || !h.callWS) return;
+    let end = null;
+    this._queue(ids, apps, { srv: true, restart });
+    h.callWS({ type: 'execute_script', sequence: ucScript({ ids, sensor: apps ? this._config.apps_sensor : '', cmd: this._config.apps_command, restart }) })
+      .then(() => { end = 'ok'; }, (e) => { end = this._isLost(e) ? 'lost' : 'err'; });
+    await this._watch(ids, apps, () => end);
+  }
+  // Fortschritt aus den Zuständen ablesen; end() liefert '', 'ok', 'err' oder 'lost' (dann gilt der Lauf nach 30 s Ruhe als beendet)
+  async _watch(ids, apps, end) {
+    let idle = 0;
+    for (let n = 0; n < 2400; n++) {
+      if (!this._online()) { await this._back(); idle = 0; }
+      const st = this._live()?.states || {}, sa = apps ? st[this._config.apps_sensor]?.attributes || {} : {};
+      const open = ids.filter((id) => st[id]?.state === 'on'), cur = open.find((id) => st[id].attributes?.in_progress);
+      const appsOpen = apps && (sa.running || (sa.apps || []).some((x) => x.state === 'update'));
+      const name = cur && (st[cur].attributes?.friendly_name || cur);
+      this._set({ done: ids.length - open.length, cur: cur || '', pct: !cur && sa.running ? Number(sa.progress?.pct) || 0 : null,
+        msg: cur ? `Installiere ${name} … (läuft auch im Hintergrund)` : sa.running ? sa.progress?.text || 'Apps werden aktualisiert …' : 'Läuft in Home Assistant, auch im Hintergrund …' });
+      const e = end();
+      if (e === 'ok' || e === 'err') return;
+      if (e === 'lost') {
+        if (!open.length && !appsOpen) return;
+        idle = cur || sa.running ? 0 : idle + 1;
+        if (idle > 10) return;
+      }
+      await UC_SLEEP(this._pollMs);
+    }
+  }
+  _openIds(ids) { return ids.filter((id) => this._live()?.states?.[id]?.state === 'on'); }
+  _openApps() { return !!(this._live()?.states?.[this._config.apps_sensor]?.attributes?.apps || []).some((x) => x.state === 'update'); }
   async _resume() {
     const q = ucStore('update-card.queue');
     if (!q || UpdateCard._active) return;
     this._queue([]);
     if (!Array.isArray(q.ids) || !(Date.now() - q.t < 3600000)) return;
-    const st = (id) => this._live()?.states?.[id];
-    const todo = q.ids.filter((id) => st(id)?.state === 'on').map((entity) => ({ entity, name: st(entity).attributes?.friendly_name || entity }));
-    const apps = q.apps ? this._items().filter((i) => i.app && i.kind === 'upd') : [];
-    if (!todo.length && !apps.length) return;
+    const name = (id) => this._live()?.states?.[id]?.attributes?.friendly_name || id;
     this._errs = [];
+    if (q.srv) {
+      // Lauf in Home Assistant: zusehen, bis er beendet ist
+      UpdateCard._active = true;
+      this._queue(q.ids, q.apps, { srv: true, restart: q.restart, t: q.t });
+      this._set({ busy: true, key: 'update', total: q.ids.length + (q.apps ? 1 : 0), done: 0, msg: '', cur: '', pct: null });
+      try { await this._watch(q.ids, q.apps, () => 'lost'); } finally { UpdateCard._active = false; this._queue([]); }
+    }
+    const todo = this._openIds(q.ids).map((entity) => ({ entity, name: name(entity) }));
+    const apps = q.apps && this._openApps() ? this._items().filter((i) => i.app && i.kind === 'upd') : [];
+    const before = q.srv ? q.ids.length - todo.length : 0;
+    if (before && (!q.restart || todo.length || apps.length)) this._markRestart();
+    if (!todo.length && !apps.length) { this._set({ busy: false, cur: '', pct: null, msg: q.srv ? 'Updates abgeschlossen' : '' }); return; }
     this._set({ busy: true, key: 'update', total: todo.length + (apps.length ? 1 : 0), done: 0, msg: '', cur: '', pct: null });
-    const { ok, err } = await this._runAll(todo, apps);
-    this._set({ busy: false, cur: '', pct: null, msg: err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert (fortgesetzt)` });
+    const { ok, err } = await this._runAll(todo, apps, false, true);
+    this._set({ busy: false, cur: '', pct: null, msg: err ? `${ok + before} aktualisiert, ${err} fehlgeschlagen` : `${ok + before} aktualisiert (fortgesetzt)` });
   }
 
   // Erst die Marketplace-Updates, danach die eigenen Apps
-  async _runAll(todo, apps) {
+  // Zuerst komplett in Home Assistant; nur was danach offen ist (oder ohne Adminrechte alles), installiert die Karte einzeln
+  async _runAll(todo, apps, restart = false, local = false) {
     UpdateCard._active = true;
     try {
+      const all = todo.length, allApps = apps.length;
+      let gone = 0;
+      if (!local) {
+        await this._server(todo.map((i) => i.entity), allApps > 0, restart);
+        const open = new Set(this._openIds(todo.map((i) => i.entity)));
+        todo = todo.filter((i) => open.has(i.entity));
+        if (allApps && !this._openApps()) apps = [];
+        gone = all - todo.length + allApps - apps.length;
+        if (gone && !todo.length && !apps.length) {
+          // alles erledigt; den Neustart hat Home Assistant dann selbst ausgelöst
+          if (restart) ucStore(this._restartKey(), null); else if (all) this._markRestart();
+          return { ok: gone, err: 0, restarted: restart };
+        }
+        if (all > todo.length) this._markRestart();
+        this._set({ total: todo.length + (apps.length ? 1 : 0), done: 0 });
+      }
       let { ok, err } = await this._installList(todo, apps.length > 0);
+      ok += gone;
       if (apps.length) {
         this._queue([], true);
         this._set({ cur: '', msg: 'Apps werden aktualisiert …' });
@@ -741,7 +829,7 @@ class UpdateCard extends HTMLElement {
   }
 
   // Marketplace-Karten nacheinander installieren, danach die eigenen Apps (falls ein Apps-Sensor eingestellt ist)
-  async _install() {
+  async _install(restart = false) {
     this._errs = [];
     const all = this._items().filter((i) => i.kind === 'upd');
     // Sammeleintrag nur mit, wenn „Weitere Erweiterungen mitaktualisieren“ aktiv ist
@@ -750,9 +838,9 @@ class UpdateCard extends HTMLElement {
     if (!all.length) { this._set({ msg: 'Alles aktuell' }); return { ok: 0, err: 0 }; }
     if (!todo.length && !apps.length) { this._set({ msg: 'Nur weitere Erweiterungen verfügbar (Mitnehmen ist im Editor aus)' }); return { ok: 0, err: 0 }; }
     this._set({ total: todo.length + (apps.length ? 1 : 0), done: 0 });
-    const { ok, err } = await this._runAll(todo, apps);
+    const { ok, err, restarted } = await this._runAll(todo, apps, restart);
     this._set({ cur: '', msg: err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert`, pct: null });
-    return { ok, err };
+    return { ok, err, restarted };
   }
 
   // Apps-Update auf dem Server starten und den Fortschritt aus dem Sensor mitlesen, bis der Lauf endet

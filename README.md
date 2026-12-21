@@ -25,6 +25,7 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 - Neustart-Knöpfe fragen vor dem Auslösen einmal nach (zweites Tippen innerhalb von 5 Sekunden)
 - Nach installierten Marketplace-Updates zeigt die Karte den Hinweis „Neustart von Home Assistant ausstehend“, auch bei zugeklappten Bereichen. Er verschwindet nach dem Neustart über die Karte bzw. sobald der Sensor `sensor.uptime` (Integration „Uptime“) einen späteren Start meldet
 - Die Knöpfe stehen in einer Zeile; auf schmalen Karten zeigen sie nur das Symbol (beim ersten Tippen auf einen Neustart-Knopf zusätzlich dessen Bezeichnung). Sind alle Bereiche zugeklappt, bleiben nur die Hauptkachel und die Knöpfe sichtbar
+- Updates laufen in Home Assistant selbst weiter, auch wenn die App im Hintergrund oder geschlossen ist (Benutzer mit Adminrechten; sonst installiert die Karte einzeln und muss offen bleiben)
 - Optional Apps: Mit einem Status-Sensor (siehe unten) erscheinen auch eigene Apps als Kacheln, und „Aktualisieren“ startet deren Update über einen Server-Befehl und zeigt den Fortschritt mit
 - Statuszeile mit Fortschrittsbalken während des Prüfens und Installierens; ein fehlgeschlagenes Update stoppt die übrigen nicht
 - Symbole aus den [Smart-Home-Icons](https://github.com/LinnFidelius/smart-home-icons) (ab 1.6.0), passend zum Namen automatisch gewählt, Stil wählbar (3D, 2D, Icon, Linie) oder abschaltbar; ohne die Smart-Home-Icons erscheint ein einfaches Symbol aus Home Assistant
