@@ -95,11 +95,11 @@ Je Eintrag in `entities`: `entity` (Pflicht), `marketplace_id` (Nummer am Ende d
 - „Neu prüfen“ lädt jedes eigene Repository im Marketplace neu (dasselbe wie „Informationen aktualisieren“ im Marketplace) und liest danach die Update-Entitäten und den Apps-Sensor ein. Eine neue Version erscheint dadurch sofort, ohne dass du jedes Repo einzeln öffnest. Ohne diese Option (`refresh_repos: false`) fragt die Karte nur die Entitäten ab; wie oft der Marketplace selbst nachsieht, bestimmt dann Home Assistant.
 
 - Die Karte ruft die Dienste `homeassistant.update_entity`, `update.install`, `homeassistant.restart` und mit Apps-Sensor den `shell_command` auf. Installiert werden nur Entitäten mit Zustand „Update verfügbar“.
-- Bei Integrationen (z. B. Shutter Plan) wird die neue Version erst nach einem Neustart von Home Assistant wirksam, dafür gibt es „Aktualisieren + Neustart“. Bei Dashboard-Karten genügt das Neuladen der App bzw. des Browsers.
+- Bei Integrationen (z. B. Shutter Card) wird die neue Version erst nach einem Neustart von Home Assistant wirksam, dafür gibt es „Aktualisieren + Neustart“. Bei Dashboard-Karten genügt das Neuladen der App bzw. des Browsers.
 
 ## Weitere Karten dieser Reihe
 
-- [Shutter Plan](https://github.com/LinnFidelius/shutter-plan): Rollläden nach Sonne und Zeitfenster
+- [Shutter Card](https://github.com/LinnFidelius/shutter-plan): Rollläden nach Sonne und Zeitfenster
 - [Energiefluss Card](https://github.com/LinnFidelius/energiefluss-card): Energiefluss im Stil der SMA-App
 - [Server Card](https://github.com/LinnFidelius/server-card): Hypervisor und NAS auf einen Blick
 - [Room Climate Card](https://github.com/LinnFidelius/room-climate-card): Raumklima nach Stockwerken
