@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.6.1';
+const UC_VERSION = '1.6.2';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -186,7 +186,7 @@ const UC_CSS = `
   .kt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
   .kn { font-size:14px; font-weight:600; }
   .ks { font-size:12px; color:var(--secondary-text-color); }
-  .grid { display:grid; grid-template-columns:repeat(var(--cols,2), minmax(0,1fr)); gap:8px; margin:0 0 8px; }
+  .grid { display:grid; grid-template-columns:repeat(var(--cols,2), minmax(0,1fr)); grid-auto-rows:1fr; gap:8px; margin:0 0 8px; }
   .t { display:flex; align-items:center; gap:10px; min-height:60px; padding:6px 8px 6px 10px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); min-width:0; box-sizing:border-box; position:relative; overflow:hidden; }
   .t.na { opacity:.6; }
   /* Zähler wie bei Handy-Benachrichtigungen */
@@ -219,6 +219,12 @@ const UC_CSS = `
   .grid.flat .kb, .grid.flat .kb img, .grid.flat .kb .ln { width:40px; height:40px; }
   .grid.flat .tt { flex-direction:row; flex-wrap:wrap; align-items:baseline; column-gap:8px; }
   .grid.flat .tn { flex:1 1 auto; }
+  /* Namen einzeilig: zu lange laufen langsam zur Seite und zurück, die Kachel bleibt gleich hoch (nicht bei schmalen Kacheln) */
+  .grid:not(.stk) .tn { min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; hyphens:none; -webkit-hyphens:none; }
+  .grid:not(.stk) .tn > span { display:inline-block; }
+  .grid:not(.stk) .tn.lang > span { animation:uclauf var(--md, 8s) ease-in-out infinite; }
+  @keyframes uclauf { 0%, 20% { transform:translateX(0); } 50%, 70% { transform:translateX(var(--mx, 0)); } 100% { transform:translateX(0); } }
+  @media (prefers-reduced-motion:reduce) { .grid:not(.stk) .tn.lang { overflow-x:auto; scrollbar-width:none; } .grid:not(.stk) .tn.lang > span { animation:none; } }
   .grid.flat .tv { margin-left:auto; text-align:right; }
   /* Bereiche nebeneinander */
   .secs.side { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; }
@@ -536,9 +542,10 @@ class UpdateCard extends HTMLElement {
       : it.kind === 'upd' ? `${ucEsc(it.inst)}&nbsp;→ ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
     const sub = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : ver;
     const mk = si ? `<span class="kb">${this._sym(it, 'ico')}</span>` : '';
+    const over = this._over?.[it.entity] || 0;
     const nb = it.group && it.updates ? `<span class="nbadge" aria-label="${it.updates} Updates">${it.updates}</span>` : '';
     return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}${nb ? ' hasb' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}" style="${this._stripe(it.kind, it.busy)}">
-      ${mk}<div class="tt"><div class="tn">${ucEsc(it.name)}</div><div class="tv">${sub}</div></div>${nb}
+      ${mk}<div class="tt"><div class="tn${over ? ' lang' : ''}"${over ? ` style="--mx:-${over}px;--md:${Math.round(6 + over / 10)}s"` : ''}><span>${ucEsc(it.name)}</span></div><div class="tv">${sub}</div></div>${nb}
       <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
   }
 
@@ -595,7 +602,21 @@ class UpdateCard extends HTMLElement {
       ${this._needsRestart() ? '<div class="rs" role="status">Neustart von Home Assistant ausstehend</div>' : ''}
       <div class="bt${(this._w || this.clientWidth || 400) < 560 ? ' nar' : ''}">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
     this._box.style.setProperty('--acc', ucColor(c.accent_color));
+    this._measure();
     if (this._dlg) this._dlgRender();
+  }
+
+  // Überstand langer Namen messen; nur bei einer Änderung neu zeichnen, damit die Bewegung nicht neu anfängt
+  _measure() {
+    const o = {};
+    this._box.querySelectorAll('.grid:not(.stk) .t').forEach((t) => {
+      const n = t.querySelector('.tn'), d = Math.ceil(n.firstElementChild.offsetWidth - n.clientWidth);
+      if (d > 4) o[t.dataset.e] = d;
+    });
+    if (this._measuring || JSON.stringify(o) === JSON.stringify(this._over || {})) return;
+    this._over = o; this._measuring = true;
+    this._render();
+    this._measuring = false;
   }
 
   _set(p) { Object.assign(this._run, p); this._render(); }
