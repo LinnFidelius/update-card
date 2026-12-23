@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.7.0';
+const UC_VERSION = '1.7.1';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -545,7 +545,7 @@ class UpdateCard extends HTMLElement {
       (ap.attributes?.apps || []).forEach((x) => {
         const upd = x.state === 'update';
         out.push({
-          entity: `app:${x.app}`, app: true, sec: 'apps', icon: null, kind: upd ? 'upd' : 'ok', busy: running && upd, pct: null,
+          entity: `app:${x.app}`, app: true, sec: 'apps', icon: null, kind: upd ? 'upd' : x.state === 'error' ? 'na' : 'ok', busy: running && upd, pct: null,
           name: x.name || ucAppName(x.app), key: x.app, inst: x.running || '', latest: x.available || '',
         });
       });
@@ -829,13 +829,17 @@ class UpdateCard extends HTMLElement {
   }
 
   // Marketplace-Karten nacheinander installieren, danach die eigenen Apps (falls ein Apps-Sensor eingestellt ist)
+  // Immer erst frisch prüfen: Der angezeigte Stand kann bis zu 30 min alt sein
   async _install(restart = false) {
     this._errs = [];
+    await this._check();
+    await UC_SLEEP(Math.min(600, this._pollMs));   // bis Home Assistant die neuen Zustände geliefert hat
+    this._set({ total: 0, done: 0 });
     const all = this._items().filter((i) => i.kind === 'upd');
     // Sammeleintrag nur mit, wenn „Weitere Erweiterungen mitaktualisieren“ aktiv ist
     const todo = all.flatMap((i) => (i.app ? [] : i.group ? (this._config.update_others ? i.updIds.map((entity) => ({ entity, name: this._hass.states[entity]?.attributes?.friendly_name || entity })) : []) : [i]));
     const apps = all.filter((i) => i.app);
-    if (!all.length) { this._set({ msg: 'Alles aktuell' }); return { ok: 0, err: 0 }; }
+    if (!all.length) { this._set({ msg: `Nichts zu tun · ${this._run.msg.replace('Geprüft', 'geprüft')}` }); return { ok: 0, err: 0 }; }
     if (!todo.length && !apps.length) { this._set({ msg: 'Nur weitere Erweiterungen verfügbar (Mitnehmen ist im Editor aus)' }); return { ok: 0, err: 0 }; }
     this._set({ total: todo.length + (apps.length ? 1 : 0), done: 0 });
     const { ok, err, restarted } = await this._runAll(todo, apps, restart);
