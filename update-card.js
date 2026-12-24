@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.7.1';
+const UC_VERSION = '1.7.2';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -234,7 +234,7 @@ const UC_CSS = `
   .pb i { display:block; height:100%; background:var(--acc); width:0; transition:width .4s; }
   .rs { margin-bottom:8px; font-size:12px; line-height:1.35; padding:6px 10px; border-radius:8px; border-left:3px solid var(--acc, var(--primary-color)); background:color-mix(in srgb, var(--acc, var(--primary-color)) 14%, transparent); color:var(--primary-text-color); }
   .rs.er { border-left-color:#FF5B5B; background:color-mix(in srgb, #FF5B5B 14%, transparent); overflow-wrap:anywhere; margin-bottom:6px; }
-  .st { display:flex; justify-content:space-between; gap:8px; min-height:16px; font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
+  .st { display:flex; justify-content:space-between; gap:8px; height:16px; line-height:16px; font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
   .bar { height:6px; border-radius:3px; background:var(--divider-color); margin:4px 0 10px; overflow:hidden; }
   .bar i { display:block; height:100%; width:0; background:color-mix(in srgb, var(--acc) 80%, transparent); transition:width .6s; }
   .bt { display:flex; flex-wrap:nowrap; gap:6px; }
@@ -277,10 +277,15 @@ class UpdateCard extends HTMLElement {
     super();
     this.attachShadow({ mode: 'open' });
     this._config = null; this._hass = null;
-    this._run = { busy: false, msg: '', done: 0, total: 0, cur: '', key: '', pct: null };
     this._ask = ''; this._w = 0; this._pollMs = 3000;
     this._fold = {};
   }
+
+  // Der Lauf gehört nicht zur einzelnen Karte: Home Assistant baut Karten beim Öffnen einer Ansicht neu auf, und dieselbe Karte kann
+  // mehrfach vorkommen. Stand, Fehler und Fortschritt teilen sich deshalb alle Karten der Seite.
+  get _run() { return UpdateCard._shared; }
+  get _errs() { return UpdateCard._shared.errs; }
+  set _errs(v) { UpdateCard._shared.errs = v; }
 
   // Auf-/Zuklappzustand der Bereiche, gemerkt je Gerät (eine Ablage je Kartenname)
   _foldKey() { return `update-card.fold.${this._config?.name || ''}`; }
@@ -322,12 +327,15 @@ class UpdateCard extends HTMLElement {
   set hass(h) {
     const first = !this._hass;
     this._hass = h;
-    if (first) { this._render(); setTimeout(() => this._resume(), 1500); return; }
+    if (first) { this._render(); setTimeout(() => this._resume().finally(() => { UpdateCard._ready = true; this._follow(); }), 1500); return; }
+    this._follow();
     if (this._raf) return;
     this._raf = requestAnimationFrame(() => { this._raf = 0; this._render(); });
   }
 
   connectedCallback() {
+    UpdateCard._all.add(this);
+    if (this._box) this._render();   // Stand eines Laufs übernehmen, der inzwischen weitergegangen ist
     if (typeof ResizeObserver === 'undefined' || this._ro) return;
     this._ro = new ResizeObserver((es) => {
       const w = Math.round(es[0].contentRect.width);
@@ -335,7 +343,7 @@ class UpdateCard extends HTMLElement {
     });
     this._ro.observe(this);
   }
-  disconnectedCallback() { if (this._ro) { this._ro.disconnect(); this._ro = null; } this._dlgClose(); }
+  disconnectedCallback() { UpdateCard._all.delete(this); if (this._ro) { this._ro.disconnect(); this._ro = null; } this._dlgClose(); }
 
   _build() {
     this.shadowRoot.innerHTML = `<style>${UC_CSS}</style><ha-card><div class="uc" lang="de"></div></ha-card>`;
@@ -453,22 +461,25 @@ class UpdateCard extends HTMLElement {
   async _dlgInstall(ids) {
     if (this._dbusy || this._run.busy || UpdateCard._active || !ids.length) return;
     this._dbusy = true; this._dmsg = ''; this._errs = [];
+    UpdateCard._active = true;
+    this._set({ busy: true, key: 'update', chk: false, total: ids.length, done: 0, msg: '', cur: '', pct: null });
     let ok = 0, err = 0;
     if (ids.length > 1) {
       this._dlgRender();
-      UpdateCard._active = true;
-      try { await this._server(ids, false, false); } finally { UpdateCard._active = false; this._queue([]); this._set({ cur: '', msg: '', pct: null }); }
+      try { await this._server(ids, false, false); } finally { this._queue([]); this._set({ cur: '', msg: '', pct: null }); }
       const open = this._openIds(ids);
       ok = ids.length - open.length; ids = open;
     }
     for (const id of ids) {
-      this._dcur = id; this._dlgRender();
+      this._dcur = id; this._set({ cur: id, done: ok + err, msg: `Installiere ${this._live()?.states?.[id]?.attributes?.friendly_name || id} …` }); this._dlgRender();
       const why = await this._inst(id);
       if (why) { err++; this._failed(id, why); } else ok++;
     }
     this._dcur = ''; this._dbusy = false;
     if (ok) this._markRestart();
     this._dmsg = err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert`;
+    UpdateCard._active = false;
+    this._end({ msg: this._dmsg });
     this._dlgRender(); this._render();
   }
 
@@ -611,7 +622,7 @@ class UpdateCard extends HTMLElement {
   _btn(k, label, icon) {
     const asking = this._ask === k;
     const cls = asking ? 'b ask' : k === 'update' ? 'b main' : 'b';
-    return `<button class="${cls}" data-b="${k}" title="${ucEsc(label)}" aria-label="${ucEsc(label)}" ${this._run.busy ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon><span class="bl">${ucEsc(label)}</span></button>`;
+    return `<button class="${cls}" data-b="${k}" title="${ucEsc(label)}" aria-label="${ucEsc(label)}" ${this._run.busy && k !== 'log' ? 'disabled' : ''}><ha-icon icon="${icon}"></ha-icon><span class="bl">${ucEsc(label)}</span></button>`;
   }
 
   _render() {
@@ -621,7 +632,7 @@ class UpdateCard extends HTMLElement {
     const r = this._run, ap = this._apps();
     const busyAll = r.busy || items.some((i) => i.busy);
     const kind = busyAll ? 'busy' : n ? 'upd' : 'ok';
-    const sum = !this._hass ? '' : busyAll ? 'Update läuft …' : n ? `${n} ${n === 1 ? 'Update' : 'Updates'} verfügbar` : 'Alles aktuell';
+    const sum = !this._hass ? '' : busyAll ? (r.busy && r.chk ? 'Suche nach Updates …' : r.busy && r.key === 'restart' ? 'Neustart …' : 'Update läuft …') : n ? `${n} ${n === 1 ? 'Update' : 'Updates'} verfügbar` : 'Alles aktuell';
     let sec = r.msg;
     if (!sec && ap?.attributes) {
       const a = ap.attributes, rc = String(a.last_rc ?? '');
@@ -658,11 +669,31 @@ class UpdateCard extends HTMLElement {
     this._measuring = false;
   }
 
-  _set(p) { Object.assign(this._run, p); this._render(); }
+  _set(p) {
+    Object.assign(this._run, p);
+    if (!UpdateCard._all.has(this)) this._render();
+    UpdateCard._all.forEach((k) => k._render());
+  }
+  // Lauf beendet; das Ergebnis bleibt 5 min stehen, danach steht dort wieder der letzte Lauf
+  _end(p = {}) {
+    this._set({ busy: false, chk: false, cur: '', pct: null, ...p });
+    clearTimeout(UpdateCard._endT);
+    UpdateCard._endT = setTimeout(() => { if (!this._run.busy && !/^Fehler/.test(this._run.msg)) this._set({ msg: '' }); }, 300000);
+  }
+  // Läuft auf dem Server schon ein Apps-Update (an einem anderen Gerät oder vor dem Neuladen gestartet), Fortschritt mitlesen
+  async _follow() {
+    if (!UpdateCard._ready || UpdateCard._active || this._run.busy || !this.isConnected || !this._apps()?.attributes?.running || Date.now() < (UpdateCard._wait || 0)) return;
+    UpdateCard._active = true;
+    this._set({ busy: true, key: 'update', chk: false, total: 1, done: 0, msg: 'Apps werden aktualisiert …', cur: '', pct: null });
+    let msg = '';
+    try { await this._watchApps(); } catch (e) { msg = `Fehler: ${this._why(e)}`; UpdateCard._wait = Date.now() + 60000; }
+    UpdateCard._active = false;
+    this._end({ msg });
+  }
 
   _press(k) {
-    if (this._run.busy || (this._dbusy && k !== 'log')) return;
-    if (UpdateCard._active && k !== 'log') { this._set({ msg: 'Ein Update läuft bereits' }); return; }
+    if ((this._run.busy || this._dbusy) && k !== 'log') return;
+    if (UpdateCard._active && k !== 'log') return;
     if (k === 'log') {
       window.history.pushState(null, '', c_path(this._config.log_path));
       window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
@@ -681,7 +712,7 @@ class UpdateCard extends HTMLElement {
   }
 
   async _job(k) {
-    this._set({ busy: true, key: k, done: 0, total: 0, msg: '', cur: '', pct: null });
+    this._set({ busy: true, key: k, chk: false, done: 0, total: 0, msg: '', cur: '', pct: null });
     try {
       if (k === 'check') await this._check();
       else if (k === 'update') await this._install();
@@ -690,14 +721,15 @@ class UpdateCard extends HTMLElement {
     } catch (e) {
       this._set({ msg: `Fehler: ${e?.message || e}` });
     }
-    this._set({ busy: false, cur: '', pct: null });
+    this._end();
   }
 
   async _check() {
+    this._hass = this._live();   // auch wenn diese Karte gerade nicht (mehr) angezeigt wird
     // Nur die eigenen Einträge prüfen, nicht die Sammelkarte „Weitere Erweiterungen“ (das dauert sonst lange)
     const ids = this._items().filter((i) => !i.app && !i.group).map((i) => i.entity);
     const total = ids.length + (this._config.apps_sensor ? 1 : 0);
-    this._set({ msg: 'Prüfe auf neue Versionen …', total, done: 0 });
+    this._set({ msg: 'Prüfe auf neue Versionen …', chk: true, total, done: 0 });
     let n = 0;
     const tick = () => this._set({ done: ++n });
     // Je Karte erst das Repository im Marketplace neu laden („Informationen aktualisieren“), dann die Update-Entität; höchstens 4 gleichzeitig
@@ -772,10 +804,10 @@ class UpdateCard extends HTMLElement {
     const apps = q.apps && this._openApps() ? this._items().filter((i) => i.app && i.kind === 'upd') : [];
     const before = q.srv ? q.ids.length - todo.length : 0;
     if (before && (!q.restart || todo.length || apps.length)) this._markRestart();
-    if (!todo.length && !apps.length) { this._set({ busy: false, cur: '', pct: null, msg: q.srv ? 'Updates abgeschlossen' : '' }); return; }
+    if (!todo.length && !apps.length) { this._end({ msg: q.srv ? 'Updates abgeschlossen' : '' }); return; }
     this._set({ busy: true, key: 'update', total: todo.length + (apps.length ? 1 : 0), done: 0, msg: '', cur: '', pct: null });
     const { ok, err } = await this._runAll(todo, apps, false, true);
-    this._set({ busy: false, cur: '', pct: null, msg: err ? `${ok + before} aktualisiert, ${err} fehlgeschlagen` : `${ok + before} aktualisiert (fortgesetzt)` });
+    this._end({ msg: err ? `${ok + before} aktualisiert, ${err} fehlgeschlagen` : `${ok + before} aktualisiert (fortgesetzt)` });
   }
 
   // Erst die Marketplace-Updates, danach die eigenen Apps
@@ -834,14 +866,14 @@ class UpdateCard extends HTMLElement {
     this._errs = [];
     await this._check();
     await UC_SLEEP(Math.min(600, this._pollMs));   // bis Home Assistant die neuen Zustände geliefert hat
-    this._set({ total: 0, done: 0 });
+    this._hass = this._live();
     const all = this._items().filter((i) => i.kind === 'upd');
     // Sammeleintrag nur mit, wenn „Weitere Erweiterungen mitaktualisieren“ aktiv ist
     const todo = all.flatMap((i) => (i.app ? [] : i.group ? (this._config.update_others ? i.updIds.map((entity) => ({ entity, name: this._hass.states[entity]?.attributes?.friendly_name || entity })) : []) : [i]));
     const apps = all.filter((i) => i.app);
     if (!all.length) { this._set({ msg: `Nichts zu tun · ${this._run.msg.replace('Geprüft', 'geprüft')}` }); return { ok: 0, err: 0 }; }
     if (!todo.length && !apps.length) { this._set({ msg: 'Nur weitere Erweiterungen verfügbar (Mitnehmen ist im Editor aus)' }); return { ok: 0, err: 0 }; }
-    this._set({ total: todo.length + (apps.length ? 1 : 0), done: 0 });
+    this._set({ chk: false, msg: '', total: todo.length + (apps.length ? 1 : 0), done: 0 });
     const { ok, err, restarted } = await this._runAll(todo, apps, restart);
     this._set({ cur: '', msg: err ? `${ok} aktualisiert, ${err} fehlgeschlagen` : `${ok} aktualisiert`, pct: null });
     return { ok, err, restarted };
@@ -851,7 +883,7 @@ class UpdateCard extends HTMLElement {
   async _runApps() {
     const id = this._config.apps_sensor;
     const at = () => this._live()?.states?.[id]?.attributes || {};
-    const poll = async () => { try { await this._call('homeassistant', 'update_entity', { entity_id: id }); } catch (e) { if (this._isLost(e)) await this._back(); else throw e; } };
+    const poll = () => this._pollApps();
     if (!at().running) {
       try { await this._call('shell_command', this._config.apps_command); } catch (e) {
         if (!this._isLost(e)) throw e;
@@ -864,8 +896,13 @@ class UpdateCard extends HTMLElement {
       }
     }
     await UC_SLEEP(this._pollMs);
+    await this._watchApps();
+  }
+  async _pollApps() { try { await this._call('homeassistant', 'update_entity', { entity_id: this._config.apps_sensor }); } catch (e) { if (this._isLost(e)) await this._back(); else throw e; } }
+  async _watchApps() {
+    const at = () => this._live()?.states?.[this._config.apps_sensor]?.attributes || {};
     for (let i = 0; i < 400; i++) {
-      await poll();
+      await this._pollApps();
       await UC_SLEEP(this._pollMs);
       const a = at(), p = a.progress || {};
       this._set({ pct: Math.max(0, Math.min(100, Number(p.pct) || 0)), msg: p.text || 'Apps werden aktualisiert …' });
@@ -888,10 +925,12 @@ class UpdateCard extends HTMLElement {
 
   async _restart() {
     ucStore(this._restartKey(), null);
-    this._set({ msg: 'Home Assistant startet neu …' });
+    this._set({ key: 'restart', chk: false, msg: 'Home Assistant startet neu …' });
     await this._hass.callService('homeassistant', 'restart', {});
   }
 }
+UpdateCard._shared = { busy: false, chk: false, msg: '', done: 0, total: 0, cur: '', key: '', pct: null, errs: [] };
+UpdateCard._all = new Set();   // alle gerade angezeigten Karten
 const c_path = (p) => (String(p).startsWith('#') ? window.location.pathname + p : p);
 // Anzeigename einer App aus ihrem Kürzel
 const ucAppName = (k) => String(k || '').charAt(0).toUpperCase() + String(k || '').slice(1);
