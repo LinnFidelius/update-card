@@ -11,7 +11,6 @@ Eine Home-Assistant-Karte für die Updates deiner Dashboard-Karten und Integrati
 
 <img src="docs/vorschau.png" width="48%" alt="Vorschau hell"> <img src="docs/vorschau-dunkel.png" width="48%" alt="Vorschau dunkel">
 
-<img src="docs/vorschau-lauf.png" width="48%" alt="Während der Installation">
 
 ## Funktionen
 
@@ -72,7 +71,7 @@ entities:
 | `name` | – | Titel, steht in der Kopfzeile vor dem Status |
 | `owner` | – | GitHub-Benutzer für die automatische Liste; leer = alle Update-Entitäten mit GitHub-Link |
 | `auto` | `true` | Automatische Liste nach `owner` verwenden; bei `false` erscheinen nur die Einträge aus `entities` |
-| `entities` | – | Zusätzliche Update-Entitäten (Text oder `entity`, `name`, `icon`); sie stehen vor der automatischen Liste und bestimmen deren Reihenfolge, Namen und Symbole |
+| `entities` | – | Zusätzliche Update-Entitäten (Text oder `entity`, `name`, `short`, `icon`); sie stehen vor der automatischen Liste und bestimmen deren Reihenfolge, Namen und Symbole |
 | `others` | `true` | Mit `owner`: alle übrigen Marketplace-Erweiterungen als ein Sammeleintrag „Weitere Erweiterungen“ |
 | `update_others` | `false` | Übrige Erweiterungen beim Aktualisieren mitnehmen |
 | `refresh_repos` | `true` | „Neu prüfen“ lädt zuerst jedes Repository im Marketplace neu (wie „Informationen aktualisieren“), danach die Update-Entität; sonst nur die Entitäten |
@@ -89,7 +88,7 @@ entities:
 | `header_icon` | – | Symbol der Kopfzeile, z. B. `shi:server` |
 | `buttons` | alle vier | Angezeigte Knöpfe: `check`, `update`, `update_restart`, `restart` |
 
-Je Eintrag in `entities`: `entity` (Pflicht), `marketplace_id` (Nummer am Ende der Marketplace-Adresse, sonst automatisch), `name` (Anzeigename), `icon` (`shi:<name>` oder ein Home-Assistant-Symbol wie `mdi:update`; leer = automatisch nach Name).
+Je Eintrag in `entities`: `entity` (Pflicht), `marketplace_id` (Nummer am Ende der Marketplace-Adresse, sonst automatisch), `name` (Anzeigename), `short` (Kurzname nur auf der Kachel, `\|` setzt den Umbruch: `Raum\|klima`), `icon` (`shi:<name>` oder ein Home-Assistant-Symbol wie `mdi:update`; leer = automatisch nach Name).
 
 ## Hinweise zur Funktion
 

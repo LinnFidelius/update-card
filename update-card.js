@@ -3,7 +3,7 @@
  * Zeigt Version und Status je Karte; Knöpfe zum Prüfen, Aktualisieren und Neustarten von Home Assistant.
  * Erstellt mit Claude (Anthropic). MIT-Lizenz.
  */
-const UC_VERSION = '1.8.0';
+const UC_VERSION = '1.9.0';
 
 // Pastelltöne der Designfarben
 const UC_COL = { ok: '#C6E0B4', upd: '#FFC20D', busy: '#9AC1E4', na: '#EDEDED', accent: '#5B9BD5' };
@@ -39,7 +39,7 @@ const UC_BUTTONS = [
 ];
 
 // Symbol aus dem Namen der Karte raten (Smart-Home-Icons)
-const UC_GUESS = [[/^tasting$/i, 'tasting'], [/^kochbuch$/i, 'kochbuch'], [/^tanken$/i, 'tanken'], [/^haushaltsbuch$/i, 'haushaltsbuch'], [/^home$/i, 'haus'], [/^docs$/i, 'dokumentensuche'], [/^arbeitszeit$/i, 'arbeitszeit'], [/rollla|shutter|rollo/i, 'rollladen'], [/energie|solar|pv/i, 'pv'], [/server|nas/i, 'serverschrank'], [/klima|raum|room|temp/i, 'temperatursensor'], [/./, 'smart-home']];
+const UC_GUESS = [[/^tasting$/i, 'tasting'], [/^kochbuch$/i, 'kochbuch'], [/^tanken$/i, 'tanken'], [/^haushaltsbuch$/i, 'haushaltsbuch'], [/^home$/i, 'haus'], [/^docs$/i, 'dokumentensuche'], [/^arbeitszeit$/i, 'arbeitszeit'], [/rollla|shutter|rollo/i, 'rollladen'], [/energie|solar|pv/i, 'pv'], [/server|nas/i, 'serverschrank'], [/steckdose|plug/i, 'steckdose'], [/klima|raum|room|temp/i, 'temperatursensor'], [/./, 'smart-home']];
 const ucGuess = (name) => (UC_GUESS.find(([re]) => re.test(name || '')) || [0, 'smart-home'])[1];
 // Automatische Liste: Update-Entitäten mit GitHub-Link, optional nur von einem GitHub-Benutzer
 const ucAuto = (states, owner) => {
@@ -59,7 +59,7 @@ const ucStore = (key, val) => {
 };
 const UC_MDI_FALLBACK = 'mdi:update';
 // Marketplace-Nummern der Karten dieser Reihe (GitHub-Repository-ID), nach Repository-Name
-const UC_KNOWN_IDS = { 'energiefluss-card': 1469289766, 'smart-home-icons': 1469273415, 'room-climate-card': 1485606998, 'server-card': 1474122830, 'shutter-plan': 1484675027, 'update-card': 1485750420 };
+const UC_KNOWN_IDS = { 'energiefluss-card': 1469289766, 'smart-home-icons': 1469273415, 'plug-card': 1517961080, 'room-climate-card': 1485606998, 'server-card': 1474122830, 'shutter-plan': 1484675027, 'update-card': 1485750420 };
 const UC_OTHERS = 'others';   // Kennung des Sammeleintrags „Weitere Erweiterungen“
 
 const ucIsObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -93,8 +93,11 @@ const UC_COLORS = ['#FFE8A2', '#FFC20D', '#FFFFCC', '#CC9900', '#EF8D4B', '#F8CB
 const UC_COLORS_MORE = ['#F2F2F2', '#D9D9D9', '#BFBFBF', '#A6A6A6', '#808080', '#FFFFFF', '#FFF3B0', '#FFD54F', '#FFB300', '#FF8A65', '#E57373', '#81C784', '#4DD0E1', '#9575CD'];
 const ucColor = (v, d = UC_COL.accent) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v.toUpperCase() : d);
 const ucHue = (h) => '#' + [0, 8, 4].map((n) => Math.round(255 * (0.75 - 0.25 * Math.max(-1, Math.min((n + h / 30) % 12 - 3, 9 - (n + h / 30) % 12, 1)))).toString(16).padStart(2, '0')).join('').toUpperCase();
-const UC_STYLES = [['3d-frei', '3D'], ['3d', '3D mit Sockel'], ['2d-frei', '2D'], ['2d', '2D mit Sockel'], ['icon-frei', 'Icon'], ['linie', 'Linie']];
-const ucChev = (up) => `<svg width="16" height="16" viewBox="0 0 24 24"><path d="${up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const UC_STYLES = [['3d-frei', '3D'], ['3d', '3D mit Sockel'], ['2d-frei', '2D'], ['2d', '2D mit Sockel'], ['icon-frei', 'Icon'], ['icon', 'Icon mit Sockel'], ['linie', 'Linie']];
+// Klapp-Dreieck und Namen mit eigenem Umbruch wie bei den anderen Karten
+const ucTri = (open) => `<svg class="tri" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="${open ? 'M7 14l5-5 5 5z' : 'M7 10l5 5 5-5z'}" fill="currentColor"/></svg>`;
+const ucShy = (t) => t.replace(/([a-zäöüß]{3,})(zimmer|raum|keller|abgang|schrank|küche|haus|garten|boden|flur)/g, '$1&shy;$2');
+const ucLabel = (t) => ucShy(ucEsc(t)).split('|').map((p) => p.trim()).reduce((o, p, i, a) => (i === 0 ? p : `${o}${/[A-Za-zÄÖÜäöüß]$/.test(a[i - 1]) && /^[a-zäöüß]/.test(p) ? '-' : ''}<br>${p}`), '');
 const UC_EDIT_CSS = `
 :host{display:block;font-size:14px;color:var(--primary-text-color);--soft:rgba(128,128,128,.14)}
 *{-webkit-tap-highlight-color:transparent}button:focus{outline:none}button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -130,7 +133,7 @@ input[type=text],input[type=number]{box-sizing:border-box;width:100%;font:inheri
 .info{width:22px;height:22px;min-width:0;padding:0;border-radius:50%;margin-left:6px;font:italic 700 13px serif;vertical-align:middle}.info[aria-expanded=true]{background:var(--acc);color:#000}
 .help[hidden]{display:none}.help{background:var(--soft);border-radius:12px;padding:10px;line-height:1.5;color:var(--primary-text-color)}
 .acts.two{grid-template-columns:1fr 1fr}.acts button:disabled{opacity:.5;cursor:default}
-em{display:flex;align-items:center}
+em{display:flex;align-items:center}.tri{flex:none}
 .foot{display:flex;justify-content:space-between;gap:8px;margin-top:14px;font-size:12px;color:var(--secondary-text-color)}.foot a{color:inherit}
 `;
 
@@ -138,13 +141,12 @@ em{display:flex;align-items:center}
 const UC_DLG_CSS = `
   :host { all:initial; }
   .bd { position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; font:14px/1.3 Roboto, system-ui, sans-serif; color:var(--primary-text-color, #212121); --acc:#5B9BD5; }
-  .pn { width:min(520px, calc(100vw - 24px)); max-height:min(86vh, 720px); display:flex; flex-direction:column; background:var(--card-background-color, #fff); border-radius:20px; box-shadow:0 12px 40px rgba(0,0,0,.5); overflow:hidden; }
-  @media (max-width:600px) { .bd { align-items:flex-end; } .pn { width:100vw; max-height:88vh; border-radius:20px 20px 0 0; } }
-  .hd { display:flex; align-items:center; gap:10px; padding:14px 8px 10px 18px; }
+  .pn { width:min(94vw, 460px); max-height:88vh; box-sizing:border-box; display:flex; flex-direction:column; background:var(--card-background-color, #fff); border-radius:16px; overflow:hidden; }
+  .hd { display:flex; align-items:center; gap:10px; padding:12px 10px 8px 14px; }
   .hd .tt { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
-  .hd b { font-size:17px; font-weight:600; }
+  .hd b { font-size:16px; font-weight:500; }
   .hd span { font-size:12px; color:var(--secondary-text-color, #727272); }
-  .x { width:44px; height:44px; border:0; background:none; color:inherit; border-radius:22px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .x { flex:none; padding:0; width:36px; height:36px; border:0; background:none; color:inherit; border-radius:22px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
   .ls { overflow-y:auto; overscroll-behavior:contain; padding:0 12px 8px; display:flex; flex-direction:column; gap:6px; min-height:60px; }
   .r { display:flex; align-items:center; gap:10px; min-height:60px; padding:6px 8px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); box-sizing:border-box; }
   .r.upd { background:linear-gradient(165deg, color-mix(in srgb, var(--acc) 22%, transparent), color-mix(in srgb, var(--acc) 5%, transparent)), var(--secondary-background-color, #EDEDED); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 75%, transparent); }
@@ -159,10 +161,9 @@ const UC_DLG_CSS = `
   .b:disabled { opacity:.5; cursor:default; }
   .fold { display:flex; align-items:center; gap:8px; width:100%; min-height:40px; padding:0 8px; border:0; background:none; font:inherit; font-size:13px; font-weight:600; color:var(--primary-text-color, #212121); cursor:pointer; text-align:left; }
   .fold span { flex:1; }
+  .tri { flex:none; color:var(--secondary-text-color, #727272); }
   .leer { opacity:.6; padding:14px 0; text-align:center; }
   .ft { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; padding:10px 12px 14px; border-top:1px solid var(--divider-color, #ddd); }
-  /* Abstand zur Navigationsleiste des Handys, sonst sind die Knöpfe unten nicht antippbar */
-  @media (max-width:600px) { .ft { padding-bottom:calc(14px + var(--safe-area-inset-bottom, var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))); } }
   .er { margin:0 12px 8px; font-size:12px; line-height:1.35; padding:6px 10px; border-radius:8px; border-left:3px solid #FF5B5B; background:color-mix(in srgb, #FF5B5B 14%, transparent); overflow-wrap:anywhere; flex:none; }
 `;
 
@@ -173,10 +174,10 @@ const UC_CSS = `
   .uc { display:flex; flex-direction:column; color:var(--primary-text-color); font-size:12px; --acc:#5B9BD5; }
   .tap { cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
   .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
-  .kopf { display:flex; align-items:center; gap:12px; min-height:48px; margin-bottom:8px; padding:4px 6px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); }
-  .kopf > svg { flex:none; margin-right:6px; color:var(--secondary-text-color); }
+  .kopf { display:flex; align-items:center; gap:8px; box-sizing:border-box; min-height:52px; margin-bottom:8px; padding:5px 8px 5px 7px; border-radius:14px; background:var(--secondary-background-color, #EDEDED); }
+  .tri { flex:none; color:var(--secondary-text-color); }
   .kb { position:relative; flex:none; width:48px; height:48px; display:flex; align-items:center; justify-content:center; }
-  .kopf .kb, .kopf .kb img, .kopf .kb .ln { width:44px; height:44px; }
+  .kopf .kb, .kopf .kb img, .kopf .kb .ln { width:42px; height:42px; }
   .kb img, .kb .ln { width:48px; height:48px; object-fit:contain; display:flex; align-items:center; justify-content:center; }
   .kb .ln ha-icon { --mdc-icon-size:30px; }
   .t.grp .ln { color:#9AC1E4; } .t.grp .ln ha-icon { --mdc-icon-size:36px; }
@@ -185,8 +186,8 @@ const UC_CSS = `
   .kopf { position:relative; }
   .kb img { transform:translateY(-2px); }
   .kt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
-  .kn { font-size:14px; font-weight:600; }
-  .ks { font-size:12px; color:var(--secondary-text-color); }
+  .kn { font-size:16px; font-weight:600; line-height:1.25; }
+  .ks { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
   .grid { display:grid; grid-template-columns:repeat(var(--cols,2), minmax(0,1fr)); grid-auto-rows:1fr; gap:8px; margin:0 0 8px; }
   .t { display:flex; align-items:center; gap:10px; min-height:60px; padding:6px 8px 6px 10px; border-radius:12px; background:var(--secondary-background-color, #EDEDED); min-width:0; box-sizing:border-box; position:relative; overflow:hidden; }
   .t.na { opacity:.6; }
@@ -198,8 +199,8 @@ const UC_CSS = `
   /* Bereiche (Apps, Integrationen): eigene getönte Fläche mit Kopfzeile zum Auf- und Zuklappen */
   .sec { --sc:#808080; border-radius:14px; padding:4px 6px 2px; margin:0 0 8px; background:color-mix(in srgb, var(--sc) 9%, transparent); }
   .sec.keine { background:none; padding:0; margin-bottom:4px; }
-  .sec.keine .sh { padding:0 4px; }
-  .sh { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; padding:0 4px 0 8px; border:0; background:none; font:inherit; color:var(--primary-text-color); cursor:pointer; text-align:left; -webkit-tap-highlight-color:transparent; }
+  .sec.keine .sh { padding:0 8px 0 0; }
+  .sh { display:flex; align-items:center; gap:8px; width:100%; min-height:40px; padding:0 8px; border:0; background:none; font:inherit; color:var(--primary-text-color); cursor:pointer; text-align:left; -webkit-tap-highlight-color:transparent; }
   .sh .shn { flex:1; min-width:0; font-size:13px; font-weight:600; }
   .sh .shc { font-size:12px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .sh .shc.upd { color:#000; background:#FFC20D; border-radius:9px; padding:1px 8px; font-weight:600; }
@@ -218,15 +219,13 @@ const UC_CSS = `
   .grid.flat { gap:6px; }
   .grid.flat .t { min-height:48px; padding:4px 10px 4px 12px; gap:10px; }
   .grid.flat .kb, .grid.flat .kb img, .grid.flat .kb .ln { width:40px; height:40px; }
-  .grid.flat .tt { flex-direction:row; flex-wrap:wrap; align-items:baseline; column-gap:8px; }
-  .grid.flat .tn { flex:1 1 auto; }
-  /* Namen einzeilig: zu lange laufen langsam zur Seite und zurück, die Kachel bleibt gleich hoch (nicht bei schmalen Kacheln) */
-  .grid:not(.stk) .tn { min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; hyphens:none; -webkit-hyphens:none; }
-  .grid:not(.stk) .tn > span { display:inline-block; }
-  .grid:not(.stk) .tn.lang > span { animation:uclauf var(--md, 8s) ease-in-out infinite; }
-  @keyframes uclauf { 0%, 20% { transform:translateX(0); } 50%, 70% { transform:translateX(var(--mx, 0)); } 100% { transform:translateX(0); } }
-  @media (prefers-reduced-motion:reduce) { .grid:not(.stk) .tn.lang { overflow-x:auto; scrollbar-width:none; } .grid:not(.stk) .tn.lang > span { animation:none; } }
-  .grid.flat .tv { margin-left:auto; text-align:right; }
+  .grid.flat .tt { flex-direction:row; align-items:center; column-gap:8px; }
+  .grid.flat .tn { flex:1 1 auto; min-width:0; }
+  /* Namen bis zu zwei Zeilen statt abgeschnitten, die Kachel bleibt gleich hoch */
+  .tn > span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .grid.flat .tv { flex:0 1 auto; max-width:55%; text-align:right; white-space:nowrap; }
+  .grid.flat.zwei .t { min-height:64px; padding-right:6px; } .grid.flat.zwei .tt { flex-direction:column; align-items:flex-start; justify-content:center; } .grid.flat.zwei .tn { flex:none; width:100%; font-size:13px; } .grid.flat.zwei .t.hasb .tt { padding-right:0; } .grid.flat.zwei .tv { max-width:100%; text-align:left; font-size:11.5px; }
+  .ks { display:flex; flex-wrap:wrap; height:16px; line-height:16px; overflow:hidden; } .ks span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ks:empty { display:none; }
   /* Bereiche nebeneinander */
   .secs.side { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; }
   .ln { color:var(--acc); }
@@ -502,7 +501,7 @@ class UpdateCard extends HTMLElement {
         <button class="x" data-dx aria-label="Schließen"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
       ${this._errHtml('er')}
       <div class="ls">${upd.length ? upd.map((i) => this._dlgRow(i, true)).join('') : '<div class="leer">Keine Updates verfügbar.</div>'}
-        ${cur.length ? `<button class="fold" data-dcur aria-expanded="${open}"><span>Aktuell (${cur.length})</span>${ucChev(open)}</button>${open ? cur.map((i) => this._dlgRow(i, false)).join('') : ''}` : ''}</div>
+        ${cur.length ? `<button class="fold" data-dcur aria-expanded="${open}"><span>Aktuell (${cur.length})</span>${ucTri(open)}</button>${open ? cur.map((i) => this._dlgRow(i, false)).join('') : ''}` : ''}</div>
       <div class="ft">${upd.length > 1 ? `<button class="b main" data-dall ${locked ? 'disabled' : ''}><span>Alle aktualisieren (${upd.length})</span></button>` : ''}<button class="b" data-dall-mp><span>Marketplace öffnen</span></button></div></div>`);
     this._dlgBd.style.setProperty('--acc', ucColor(this._config.accent_color));
   }
@@ -516,7 +515,7 @@ class UpdateCard extends HTMLElement {
   // Darstellung der Kacheln: 1–2 je Zeile flache Zeilen (wie Shutter Plan), sonst Kacheln; schmale Kacheln mit Symbol oben
   _layout() {
     const c = this._cols();
-    if (c <= 2) return 'flat';
+    if (c <= 2) return c === 2 && (this._secW || this._width()) < 520 ? 'flat zwei' : 'flat';
     return ((this._secW || this._width()) - (c - 1) * 8) / c < 150 ? 'stk' : '';
   }
 
@@ -538,7 +537,7 @@ class UpdateCard extends HTMLElement {
       const kind = st === 'on' ? 'upd' : st === 'off' ? 'ok' : 'na';
       const pct = Number.isFinite(Number(a.update_percentage)) && a.update_percentage !== null ? Number(a.update_percentage) : null;
       const busy = !!a.in_progress || this._run.cur === e.entity;
-      return { entity: e.entity, icon: e.icon, kind, busy, pct, name: e.name || a.friendly_name || e.entity, inst: a.installed_version || '', latest: a.latest_version || '', sec: 'mp' };
+      return { entity: e.entity, icon: e.icon, kind, busy, pct, name: e.name || a.friendly_name || e.entity, short: e.short, inst: a.installed_version || '', latest: a.latest_version || '', sec: 'mp' };
     };
     const out = list.map(mk);
     // Alle übrigen Marketplace-Erweiterungen (nicht vom eigenen GitHub-Benutzer) als ein Sammeleintrag
@@ -592,10 +591,9 @@ class UpdateCard extends HTMLElement {
       : it.kind === 'upd' ? `${ucEsc(it.inst)}&nbsp;→ ${ucEsc(it.latest)}` : it.kind === 'ok' ? ucEsc(it.inst) : 'Nicht verfügbar';
     const sub = it.busy ? (it.pct != null ? `Installiert … ${Math.round(it.pct)} %` : 'Installiert …') : ver;
     const mk = si ? `<span class="kb">${this._sym(it, 'ico')}</span>` : '';
-    const over = this._over?.[it.entity] || 0;
     const nb = it.group && it.updates ? `<span class="nbadge" aria-label="${it.updates} Updates">${it.updates}</span>` : '';
     return `<div class="t${it.app ? '' : ' tap'}${it.kind === 'na' ? ' na' : ''}${it.kind === 'upd' ? ' upd' : ''}${nb ? ' hasb' : ''}${it.group ? ' grp' : ''}" data-e="${ucEsc(it.entity)}" title="${ucEsc(it.name)}" style="${this._stripe(it.kind, it.busy)}">
-      ${mk}<div class="tt"><div class="tn${over ? ' lang' : ''}"${over ? ` style="--mx:-${over}px;--md:${Math.round(6 + over / 10)}s"` : ''}><span>${ucEsc(it.name)}</span></div><div class="tv">${sub}</div></div>${nb}
+      ${mk}<div class="tt"><div class="tn"><span>${ucLabel(it.short || it.name)}</span></div><div class="tv">${sub}</div></div>${nb}
       <div class="pb"><i style="width:${it.busy && it.pct != null ? Math.round(it.pct) : 0}%"></i></div></div>`;
   }
 
@@ -615,7 +613,7 @@ class UpdateCard extends HTMLElement {
     const cnt = u ? `<span class="shc upd">${u} ${u === 1 ? 'Update' : 'Updates'}</span>` : '<span class="shc">aktuell</span>';
     const st = this._config.section_style;
     const col = st === 'farbig' ? (k === 'apps' ? '#C6E0B4' : '#9AC1E4') : ucColor(this._config.section_color, '#808080');
-    return `<div class="sec ${k}${st === 'keine' ? ' keine' : ''}" style="--sc:${col}"><button class="sh" data-sec="${k}" aria-expanded="${open}"><span class="shn">${title}</span>${cnt}${ucChev(open)}</button>
+    return `<div class="sec ${k}${st === 'keine' ? ' keine' : ''}" style="--sc:${col}"><button class="sh" data-sec="${k}" aria-expanded="${open}"><span class="shn">${title}</span>${cnt}${ucTri(open)}</button>
       ${open ? `<div class="grid ${this._layout()}" style="--cols:${this._cols()}">${list.map((i) => this._tile(i)).join('')}</div>` : ''}</div>`;
   }
 
@@ -636,7 +634,7 @@ class UpdateCard extends HTMLElement {
     let sec = r.msg;
     if (!sec && ap?.attributes) {
       const a = ap.attributes, rc = String(a.last_rc ?? '');
-      sec = `Letzter Lauf: ${a.last_run || '–'}${rc && rc !== 'None' ? ` (${rc === '0' ? 'ok' : 'Fehler'})` : ''}`;
+      sec = `${c.name ? 'Lauf' : 'Letzter Lauf:'} ${a.last_run || '–'}${rc && rc !== 'None' ? ` (${rc === '0' ? 'ok' : 'Fehler'})` : ''}`;
     }
     const pct = r.pct != null ? r.pct : r.total ? Math.round((r.done / r.total) * 100) : 0;
     const anyOpen = items.some((i) => this._isOpen(i.sec));
@@ -644,7 +642,7 @@ class UpdateCard extends HTMLElement {
     if (c.log_path) btns.push(['log', 'Log', 'mdi:text-box-outline']);
     const head = c.show_icons ? `<span class="kb">${this._sym({ icon: c.header_icon || 'shi:smart-home', name: '' }, 'ico')}</span>` : '';
     ucPatchSafe(this._box, `
-      <div class="kopf tap" data-kopf role="button" aria-expanded="${anyOpen}" style="${this._stripe(kind === 'busy' ? 'ok' : kind, kind === 'busy')}">${head}<div class="kt"><div class="kn ell">${ucEsc(sum)}</div><div class="ks ell">${ucEsc([c.name, sec].filter(Boolean).join(' · '))}</div></div>${items.length ? ucChev(anyOpen) : ''}</div>
+      <div class="kopf tap" data-kopf role="button" aria-expanded="${anyOpen}" style="${this._stripe(kind === 'busy' ? 'ok' : kind, kind === 'busy')}">${head}<div class="kt"><div class="kn ell">${ucEsc(c.name || sum)}</div><div class="ks">${[c.name && sum, sec].filter(Boolean).map((t, i) => `<span>${i ? '&nbsp;· ' : ''}${ucEsc(t)}</span>`).join('')}</div></div>${items.length ? ucTri(anyOpen) : ''}</div>
       ${!items.length ? '<div class="leer">Keine Update-Entitäten gefunden.</div>' : this._fold.all ? '' : this._sections(items)}
       ${this._fold.all && !r.busy ? '' : `<div class="st"><span class="ell">${r.busy ? ucEsc(r.msg) : ''}</span><span>${r.busy && r.total ? `${r.done} / ${r.total}` : ''}</span></div>
       <div class="bar"><i style="width:${r.busy ? pct : 0}%"></i></div>`}
@@ -652,21 +650,7 @@ class UpdateCard extends HTMLElement {
       ${this._needsRestart() ? '<div class="rs" role="status">Neustart von Home Assistant ausstehend</div>' : ''}
       <div class="bt${(this._w || this.clientWidth || 400) < 560 ? ' nar' : ''}">${btns.map(([k, l, ic]) => this._btn(k, l, ic)).join('')}</div>`);
     this._box.style.setProperty('--acc', ucColor(c.accent_color));
-    this._measure();
     if (this._dlg) this._dlgRender();
-  }
-
-  // Überstand langer Namen messen; nur bei einer Änderung neu zeichnen, damit die Bewegung nicht neu anfängt
-  _measure() {
-    const o = {};
-    this._box.querySelectorAll('.grid:not(.stk) .t').forEach((t) => {
-      const n = t.querySelector('.tn'), d = Math.ceil(n.firstElementChild.offsetWidth - n.clientWidth);
-      if (d > 4) o[t.dataset.e] = d;
-    });
-    if (this._measuring || JSON.stringify(o) === JSON.stringify(this._over || {})) return;
-    this._over = o; this._measuring = true;
-    this._render();
-    this._measuring = false;
   }
 
   _set(p) {
@@ -1021,7 +1005,7 @@ class UpdateCardEditor extends HTMLElement {
   // Klappgruppe wie bei Shutter Plan: Titel, Zusammenfassung, Inhalt
   _group(key, title, summary, body) {
     const open = this._grp.has(key);
-    return `<div class="card grp"><button class="gh" data-grp="${key}" aria-expanded="${open}"><span><strong>${title}</strong><small>${ucEsc(summary)}</small></span>${ucChev(open)}</button>${open ? `<div class="gb">${body}</div>` : ''}</div>`;
+    return `<div class="card grp"><button class="gh" data-grp="${key}" aria-expanded="${open}"><span><strong>${title}</strong><small>${ucEsc(summary)}</small></span>${ucTri(open)}</button>${open ? `<div class="gb">${body}</div>` : ''}</div>`;
   }
 
   _symImg(name, style) {
@@ -1047,7 +1031,7 @@ class UpdateCardEditor extends HTMLElement {
 
   _foldBox(key, label, inner, right = '') {
     const open = this._fold === key;
-    return `<button class="fold" data-fold="${key}" aria-expanded="${open}"><span>${label}</span>${right}${ucChev(open)}</button>${open ? `<div class="foldin">${inner}</div>` : ''}`;
+    return `<button class="fold" data-fold="${key}" aria-expanded="${open}"><span>${label}</span>${right}${ucTri(open)}</button>${open ? `<div class="foldin">${inner}</div>` : ''}`;
   }
 
   // Farbwähler (Palette, Farbton, Hex); key = Einstellung, fk = Klappbereich, label = Beschriftung
@@ -1068,9 +1052,10 @@ class UpdateCardEditor extends HTMLElement {
     const rows = list.map((e, i) => {
       const open = this._open === i;
       return `<div class="card" data-row="${i}" data-k="entities"><div class="line"><button class="grip" aria-label="Verschieben">⋮⋮</button>
-        <button class="main" data-openrow="${i}" aria-expanded="${open}"><span class="mini">${this._symOf(e, nameOf(e))}</span><span class="ell">${ucEsc(nameOf(e))}<small>${ucEsc(e.entity || 'noch keine Entität')}</small></span>${ucChev(open)}</button></div>
+        <button class="main" data-openrow="${i}" aria-expanded="${open}"><span class="mini">${this._symOf(e, nameOf(e))}</span><span class="ell">${ucEsc(nameOf(e))}<small>${ucEsc(e.entity || 'noch keine Entität')}</small></span>${ucTri(open)}</button></div>
         ${open ? `<div class="body"><div class="haf" data-i="${i}"></div>
           <em>Anzeigename</em><input type="text" data-name="${i}" value="${ucEsc(e.name || '')}" placeholder="Name aus Home Assistant">
+          <em>Kurzname auf der Kachel ${this._i(`short${i}`)}</em>${this._help(`short${i}`, 'Optional, nur für die Kachel. Ein senkrechter Strich | setzt den Zeilenumbruch selbst: Raum|klima ergibt Raum- und klima, Meine|Karte zwei Zeilen ohne Bindestrich.')}<input type="text" data-short="${i}" value="${ucEsc(e.short || '')}" placeholder="wie Anzeigename">
           <em>Marketplace-Nummer ${this._i(`mid${i}`)}</em>${this._help(`mid${i}`, 'Optional. Die Nummer steht am Ende der Marketplace-Adresse des Eintrags. Ohne Angabe sucht die Karte sie selbst.')}<input type="text" data-mid="${i}" value="${ucEsc(e.marketplace_id || '')}" placeholder="automatisch">
           ${this._foldBox(`sym${i}`, 'Symbol', this._picker(i, e.icon), `<span class="mini">${this._symOf(e, nameOf(e))}</span>`)}
           <div class="acts"><button class="del" data-del="${i}">Eintrag entfernen</button></div></div>` : ''}</div>`;
@@ -1110,7 +1095,7 @@ class UpdateCardEditor extends HTMLElement {
       <em>Kacheln je Zeile ${this._i('cols')}</em>${this._help('cols', 'Ab etwa vier Kacheln je Zeile (am Handy schon ab drei) steht das Symbol über dem Namen, damit Name und Version ganz lesbar bleiben. Nur wenn die Kacheln zu schmal würden, zeigt die Karte automatisch weniger.')}
       ${this._chips('data-cfg="columns" data-n', c.columns, [1, 2, 3, 4, 5, 6].map((n) => [n, String(n)]))}`;
     const sym = `${this._switch('data-cfg-bool="show_icons"', c.show_icons, 'Symbole anzeigen')}
-      ${c.show_icons ? `<em>Symbolstil</em><div class="styles">${UC_STYLES.map(([v, t]) => `<button data-cfg="icon_style" data-v="${v}" class="${c.icon_style === v ? 'sel' : ''}">${this._symImg('smart-home', v)}<span>${t}</span></button>`).join('')}</div>` : ''}`;
+      ${c.show_icons ? `<em>Symbolstil</em><div class="styles">${UC_STYLES.map(([v, t]) => `<button data-cfg="icon_style" data-v="${v}" class="${c.icon_style === v ? 'sel' : ''}">${this._symImg('smart-home', v)}<span>${t}</span></button>`).join('')}</div>${this._foldBox('symhead', 'Symbol der Kopfzeile', this._picker('head', this._config.header_icon), `<span class="mini">${this._symOf({ icon: c.header_icon || 'shi:smart-home' }, '')}</span>`)}` : ''}`;
     const farben = `${this._colorPicker(c.accent_color)}
       <em>Hinterlegung der Bereiche</em>${this._chips('data-cfg="section_style"', c.section_style, [['keine', 'Keine'], ['einheitlich', 'Einheitlich'], ['farbig', 'Je Bereich verschieden']])}
       ${c.section_style === 'einheitlich' ? this._colorPicker(c.section_color, 'section_color', 'seccolor', 'Farbe der Hinterlegung', '#808080') : ''}`;
@@ -1182,8 +1167,11 @@ class UpdateCardEditor extends HTMLElement {
     on('click', '[data-openrow]', (el) => { const i = Number(el.dataset.openrow); this._open = this._open === i ? -1 : i; this._fold = ''; this._render(); });
     on('change', '[data-mid]', (el) => this._entSet(Number(el.dataset.mid), 'marketplace_id', el.value.trim().replace(/\D/g, ''), false));
     on('change', '[data-name]', (el) => this._entSet(Number(el.dataset.name), 'name', el.value.trim()));
-    on('click', '[data-pick]', (el) => this._entSet(Number(el.dataset.pick), 'icon', el.dataset.v));
-    on('change', '[data-pick-text]', (el) => this._entSet(Number(el.dataset.pickText), 'icon', el.value.trim()));
+    on('change', '[data-short]', (el) => this._entSet(Number(el.dataset.short), 'short', el.value.trim()));
+    on('click', '[data-pick="head"]', (el) => this._setPath('header_icon', el.dataset.v));
+    on('change', '[data-pick-text="head"]', (el) => this._setPath('header_icon', el.value.trim()));
+    on('click', '[data-pick]:not([data-pick="head"])', (el) => this._entSet(Number(el.dataset.pick), 'icon', el.dataset.v));
+    on('change', '[data-pick-text]:not([data-pick-text="head"])', (el) => this._entSet(Number(el.dataset.pickText), 'icon', el.value.trim()));
     on('click', '[data-del]', (el) => { const l = this._entities(); l.splice(Number(el.dataset.del), 1); this._config = { ...this._config, entities: l }; this._open = -1; this._fire(); this._render(); });
     on('click', '[data-new]', () => { const l = [...this._entities(), {}]; this._config = { ...this._config, entities: l }; this._open = l.length - 1; this._fire(); this._render(); });
     on('click', '[data-find]', () => this._findAll());
