@@ -100,6 +100,7 @@ Je Eintrag in `entities`: `entity` (Pflicht), `marketplace_id` (Nummer am Ende d
 ## Weitere Karten dieser Reihe
 
 - [Shutter Card](https://github.com/LinnFidelius/shutter-plan): Rollläden nach Sonne und Zeitfenster
+- [Plug Card](https://github.com/LinnFidelius/plug-card): Steckdosen mit Leistung, Schalter und Verlauf
 - [Energiefluss Card](https://github.com/LinnFidelius/energiefluss-card): Energiefluss im Stil der SMA-App
 - [Server Card](https://github.com/LinnFidelius/server-card): Hypervisor und NAS auf einen Blick
 - [Room Climate Card](https://github.com/LinnFidelius/room-climate-card): Raumklima nach Stockwerken
